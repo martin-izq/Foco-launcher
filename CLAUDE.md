@@ -67,7 +67,7 @@ Todos los textos visibles están en recursos: `res/values/strings.xml` (inglés,
 - Direcciones de gestos (permutación de `{0,1,2}` = izq/der/arriba): `widgetsDir`, `quickLaunchDir`, `drawerDir` (la clave legacy `widgets_on_left` se lee solo para migrar)
 - Ints (tamaños/alineación/espaciado): `clockSize`, `dateSize`, `favoritesSize`, `homeAlign`, `verticalPos`, `appDrawerSize`, `appDrawerAlign`, `scrubberWidth` (ancho táctil de la guía, dp), `drawerTopSpace` (espacio superior del cajón, dp)
 - `drawerTitle`: String (título del cajón; vacío → default localizado `drawer_default_title`)
-- `frictionSeconds`: Int (valores válidos: 3, 5, 10)
+- `frictionSeconds`: Int (segundos de espera de la fricción, 0..30 vía slider; 0 = sin espera)
 - `sessionIdleMinutes`: Int (1..30, default 5; ventana de "misma visita" del guard system-wide)
 - `limitWarnMinutes`: Int (0..10, default 1; aviso previo antes de que un límite diario corte en pleno uso, 0 = sin aviso)
 - `quickLaunchPackage`: String? (app de acceso rápido)

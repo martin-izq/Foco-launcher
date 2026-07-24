@@ -17,6 +17,12 @@ class NotificationService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) = refresh()
     override fun onNotificationRemoved(sbn: StatusBarNotification?) = refresh()
 
+    // Access was revoked (or the service is being torn down): drop the counts so badges don't
+    // linger with stale numbers we can no longer keep up to date.
+    override fun onListenerDisconnected() {
+        _counts.value = emptyMap()
+    }
+
     private fun refresh() {
         _counts.value = runCatching {
             activeNotifications

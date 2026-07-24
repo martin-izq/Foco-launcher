@@ -1,5 +1,6 @@
 package com.martin.foco.ui
 
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -114,9 +116,24 @@ fun HomeScreen(
     // Home content follows the finger while doing the quick-launch swipe, then springs back.
     var quickOffset by remember { mutableFloatStateOf(0f) }
     val animScope = rememberCoroutineScope()
+    // Track the battery level live while it's shown: the sticky ACTION_BATTERY_CHANGED gives the
+    // current value on register and pushes updates as it changes, so the % doesn't sit stale while
+    // the home stays open. The receiver is torn down as soon as the setting turns off.
     val battery = remember { mutableStateOf<Int?>(null) }
-    LaunchedEffect(s.showBattery) {
-        if (s.showBattery) battery.value = readBatteryLevel(context)
+    DisposableEffect(s.showBattery) {
+        if (!s.showBattery) {
+            battery.value = null
+            onDispose {}
+        } else {
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(ctx: Context?, intent: Intent?) {
+                    intent?.let { battery.value = batteryPercent(it) }
+                }
+            }
+            val sticky = context.registerReceiver(receiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            sticky?.let { battery.value = batteryPercent(it) }
+            onDispose { runCatching { context.unregisterReceiver(receiver) } }
+        }
     }
 
     val horizontalAlign = when (s.homeAlign) {
@@ -397,8 +414,8 @@ fun HomeScreen(
     }
 }
 
-private fun readBatteryLevel(context: Context): Int? {
-    val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return null
+/** Battery percentage from an ACTION_BATTERY_CHANGED intent, or null if it can't be read. */
+private fun batteryPercent(intent: Intent): Int? {
     val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
     val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
     if (level < 0 || scale <= 0) return null
