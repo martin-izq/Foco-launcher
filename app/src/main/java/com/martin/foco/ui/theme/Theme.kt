@@ -6,6 +6,8 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -81,7 +83,7 @@ private val MinimalTypography = Typography(
 val FocusWarm = Color(0xFFD8A24A)
 val OnFocusWarm = Color(0xFF1A1206)
 
-/** Optional accent colors; index 0 = default (monochrome). Tints primary (badges, highlights…). */
+/** Preset accent colors; index 0 = default (monochrome). Tints primary (badges, highlights…). */
 val AccentColors: List<Color?> = listOf(
     null,               // default: monochrome primary
     Color(0xFF3B82F6),  // blue
@@ -91,6 +93,18 @@ val AccentColors: List<Color?> = listOf(
     Color(0xFFEF4444),  // red
 )
 
+/**
+ * Resolves the stored accent setting into a tint (null = monochrome). A non-negative value indexes
+ * [AccentColors]; a **negative value is the color itself**, an opaque custom ARGB. The two can't
+ * collide: full alpha sets the sign bit, so every custom color is negative and every preset index
+ * isn't — which is why custom colors need no second setting, no new key and no migration.
+ */
+fun accentColorOf(accent: Int): Color? =
+    if (accent < 0) Color(accent) else AccentColors.getOrNull(accent)
+
+/** Packs a custom accent color into the single Int the accent setting stores. */
+fun accentValueOf(color: Color): Int = color.copy(alpha = 1f).toArgb()
+
 @Composable
 fun MinimalLauncherTheme(
     amoledDark: Boolean = true,
@@ -98,8 +112,15 @@ fun MinimalLauncherTheme(
     content: @Composable () -> Unit,
 ) {
     val base = if (amoledDark) DarkColors else LightColors
-    val accentColor = AccentColors.getOrNull(accent)
-    val scheme = if (accentColor != null) base.copy(primary = accentColor, onPrimary = Color.White) else base
+    val accentColor = accentColorOf(accent)
+    // Text/icons sitting *on* the accent (badge counts, switch thumb) can't be a fixed white once
+    // the accent is any color in the gamut: pick by luminance so a yellow badge reads black.
+    val scheme = if (accentColor != null) {
+        base.copy(
+            primary = accentColor,
+            onPrimary = if (accentColor.luminance() > 0.45f) Color.Black else Color.White,
+        )
+    } else base
     MaterialTheme(
         colorScheme = scheme,
         typography = MinimalTypography,

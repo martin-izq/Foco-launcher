@@ -19,6 +19,7 @@
     <string name="app_options_rename">Rename</string>
     <string name="app_options_mark_distracting">Mark as distracting</string>
     <string name="app_options_unmark_distracting">Remove distracting mark</string>
+    <string name="app_options_distracting_locked">Locked while focus is on</string>
     <string name="app_options_hide">Hide app</string>
     <string name="app_options_limit">Time limit</string>
     <string name="app_options_limit_set">Time limit: %1$d min</string>
@@ -35,6 +36,51 @@
     <string name="friction_share_today">That\'s %1$d%% of your screen time today.</string>
     <string name="friction_open_anyway">Open anyway</string>
     <string name="block_not_now">Not now</string>
+
+    <!-- Release pause: the confirmation before a lock is loosened. Same screen as the friction
+         pause, with the roles swapped — keeping the lock is the prominent action, the change itself
+         is the quiet one that only appears when the wait is over. Each body names the consequence
+         in the user's terms, never the setting it writes to. -->
+    <string name="release_hint">Nothing changes unless you choose it after the wait.</string>
+    <string name="release_keep_lock">Leave it as it is</string>
+    <string name="release_keep_limit">Keep the limit</string>
+    <string name="release_keep_on">Leave it on</string>
+    <string name="release_keep_as_is">Leave it as it is</string>
+
+    <string name="release_distracting_kicker">Remove the pause</string>
+    <string name="release_distracting_body">It would stop asking you for a pause every time you open it.</string>
+    <string name="release_distracting_confirm">Remove the pause anyway</string>
+
+    <string name="release_limit_kicker">Raise the limit</string>
+    <string name="release_limit_body">The daily limit would move up to %1$d minutes.</string>
+    <string name="release_limit_off_body">This app would have no daily limit at all.</string>
+    <string name="release_limit_confirm">Change it anyway</string>
+
+    <string name="release_friction_kicker">Turn off friction</string>
+    <string name="release_friction_body">Every app you marked would open with no pause at all.</string>
+    <string name="release_friction_confirm">Turn it off anyway</string>
+    <string name="release_seconds_body">The pause would be %1$d seconds long.</string>
+    <string name="release_seconds_zero_body">There would be no wait — the screen appears and the app opens right away.</string>
+    <string name="release_seconds_confirm">Shorten it anyway</string>
+
+    <string name="release_enforce_kicker">Turn off blocking</string>
+    <plurals name="release_enforce_body">
+        <item quantity="one">Your marked app would open with no pause when you come from a notification or another app. This is the switch the others rest on.</item>
+        <item quantity="other">Your %1$d marked apps would open with no pause when you come from a notification or another app. This is the switch the others rest on.</item>
+    </plurals>
+    <string name="release_enforce_confirm">Turn it off anyway</string>
+
+    <string name="release_strict_kicker">Turn off strict mode</string>
+    <string name="release_strict_body">A timed focus could be exited early again, whenever you feel like it.</string>
+    <string name="release_strict_confirm">Turn it off anyway</string>
+
+    <string name="release_session_kicker">Focus session</string>
+    <string name="release_session_off_body">This session would stop starting on its own.</string>
+    <string name="release_session_off_confirm">Turn it off anyway</string>
+    <string name="release_session_delete_body">This session would be gone, along with the hours it was protecting.</string>
+    <string name="release_session_delete_confirm">Delete it anyway</string>
+    <string name="release_session_shorten_body">This session would protect fewer hours than it does now.</string>
+    <string name="release_session_shorten_confirm">Shorten it anyway</string>
 
     <!-- Friction prompts: one is picked at random per pause, from the set matching how long the
          app has been used today (calm at first, blunter as the time adds up). -->
@@ -165,8 +211,8 @@
     <string name="onboarding_p6_body">Two optional permissions turn on screen time and the real, phone-wide blocking. Your call — Foco works fine without them.</string>
     <string name="onboarding_perm_usage">Screen Time</string>
     <string name="onboarding_perm_usage_body">See your usage time and set limits.</string>
-    <string name="onboarding_perm_a11y">Notifications &amp; lock gesture</string>
-    <string name="onboarding_perm_a11y_body">Pull down notifications and lock the screen from home.</string>
+    <string name="onboarding_perm_a11y">Gestures &amp; phone-wide blocking</string>
+    <string name="onboarding_perm_a11y_body">Pull down notifications and lock the screen from home, and let your focus blocks work in every app — not just the ones you open from Foco. To do it, Foco checks which app is in the foreground. It never reads what\'s on your screen.</string>
     <string name="onboarding_enable">Enable</string>
     <string name="onboarding_tip_longpress_app">Long-press an app for favorites, rename or hide.</string>
     <string name="onboarding_tip_settings">Long-press the home screen to open Settings.</string>
@@ -217,9 +263,6 @@
     <string name="settings_section_drawer">App drawer</string>
     <string name="settings_letter_size">Letter size</string>
     <string name="settings_search_position">Search bar position</string>
-    <string name="settings_drawer_top_space">Top space</string>
-    <string name="settings_drawer_show_title">Show title</string>
-    <string name="settings_drawer_title">Title</string>
     <string name="settings_alphabet_index">Alphabet scrubber</string>
     <string name="settings_scrubber_width">Scrubber touch width</string>
     <string name="settings_section_distractions">Reduce distractions</string>
@@ -227,9 +270,13 @@
     <string name="settings_friction_pause">Pause before opening</string>
     <string name="settings_distracting_apps">Distracting apps (%1$d)</string>
     <string name="settings_no_distracting">No apps marked as distracting.</string>
+    <string name="settings_distracting_locked">Apps can\'t be removed while a focus is active.</string>
     <string name="settings_section_appearance">Appearance</string>
     <string name="settings_amoled">AMOLED dark theme (pure black)</string>
     <string name="settings_accent">Accent color</string>
+    <string name="settings_accent_custom">Pick a custom color…</string>
+    <string name="color_picker_title">Custom color</string>
+    <string name="color_picker_hex">Hex</string>
     <string name="settings_hidden_apps">Hidden apps (%1$d)</string>
     <string name="settings_no_hidden">No hidden apps.</string>
     <string name="settings_section_backup">Backup</string>
@@ -237,6 +284,37 @@
     <string name="settings_backup_export_desc">Save all settings to a file</string>
     <string name="settings_backup_import">Import settings</string>
     <string name="settings_backup_import_desc">Restore from a backup file</string>
+    <!-- Settings hub (redesign): grouped index of destination pages -->
+    <string name="settings_group_personalization">Personalization</string>
+    <string name="settings_group_focus">Focus</string>
+    <string name="settings_group_system">System</string>
+    <string name="settings_section_hidden">Hidden apps</string>
+    <string name="settings_section_permissions">Permissions &amp; access</string>
+    <string name="settings_hub_home_desc">Clock, date, sizes, position</string>
+    <string name="settings_hub_drawer_desc">Size, search, alphabet scrubber</string>
+    <string name="settings_hub_gestures_desc">Directions for widgets, drawer and quick launch</string>
+    <string name="settings_hub_appearance_desc">AMOLED black and accent color</string>
+    <string name="settings_hub_focus_desc">Distracting apps, friction, sessions and rules</string>
+    <string name="settings_hub_permissions_desc">Launcher, accessibility, notifications, DND</string>
+    <string name="settings_hub_hidden_desc">Bring hidden apps back to the drawer</string>
+    <string name="settings_hub_backup_desc">Export and import settings</string>
+    <string name="settings_subgroup_elements">Visible elements</string>
+    <string name="settings_subgroup_type_pos">Size &amp; position</string>
+    <string name="settings_focus_advanced">Advanced</string>
+    <!-- Permissions page -->
+    <string name="settings_perm_required">Required</string>
+    <string name="settings_perm_blocking">For blocking</string>
+    <string name="settings_perm_optional">Optional</string>
+    <string name="settings_perm_granted">Granted</string>
+    <string name="settings_perm_launcher_title">Default launcher</string>
+    <string name="settings_perm_launcher_desc">Foco is your home screen</string>
+    <string name="settings_perm_a11y_title">Accessibility</string>
+    <string name="settings_perm_a11y_desc">Notification gesture and system-wide blocking</string>
+    <string name="settings_perm_dnd_title">Do Not Disturb access</string>
+    <string name="settings_perm_dnd_desc">Silence notifications during focus</string>
+    <string name="settings_perm_notif_desc">Notification count badges</string>
+    <string name="settings_perm_usage_title">Usage access</string>
+    <string name="settings_perm_usage_desc">Screen time per app and limits</string>
     <string name="settings_pro_badge">PRO</string>
     <string name="settings_pro_title">Foco Full</string>
     <string name="settings_pro_body">Unlock full customization: configurable gestures, a tailored app drawer, accent colors, notification badges, hiding the status bar, and backup &amp; restore. The focus tools are always free.</string>

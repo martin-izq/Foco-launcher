@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Same intent as data_extraction_rules.xml, for API 30 and below. -->
+<full-backup-content>
+    <exclude domain="file" path="datastore/entitlement.preferences_pb" />
+</full-backup-content>

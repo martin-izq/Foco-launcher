@@ -8,9 +8,17 @@
 - [x] Mejoras del cajón (encabezado, scrubber configurable, auto-launch)
 - [x] Settings reorganizados (secciones colapsables)
 - [x] Firma de release (via `keystore.properties`) + R8/`shrinkResources` activados
-- [x] **Privacy policy** redactada (`PRIVACY.md`) — falta hostearla y poner la URL
-- [ ] Generar keystore + subir AAB firmado a la Consola
+- [x] **Keystore de release generado** (`foco-release.jks`, git-ignored) — hay que respaldarlo
+- [x] Gradle wrapper commiteado (`gradlew` + `gradle-wrapper.jar`)
+- [x] `compileSdk`/`targetSdk` **36** (el corte de Play para apps nuevas es el 31-ago-2026)
+- [x] **Privacy policy** completa (`PRIVACY.md`, incluye el notification listener) — falta hostearla y poner la URL
+- [x] Textos de la ficha en EN/ES + checklist de la Consola (`store-listing/`)
+- [ ] Producir los gráficos de la ficha (ícono 512, feature graphic, screenshots)
+- [ ] Probar el AAB firmado y minificado en un dispositivo real
+- [ ] Subir AAB a la Consola + testing cerrado (12 testers / 14 días)
 - [ ] **Data safety** ("no se recopilan datos") + declarar `QUERY_ALL_PACKAGES` y accesibilidad en la Consola
+- [ ] **Decidir monetización para 1.0**: liberar todo (sacar el gating) o integrar Play Billing.
+      Hoy el CTA del upsell es un no-op fuera de debug — no puede salir así.
 
 ## Fase 1 — Retención inmediata: Onboarding
 Wizard de primer arranque: bienvenida, poner como launcher por defecto, permisos

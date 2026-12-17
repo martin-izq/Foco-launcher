@@ -11,7 +11,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 import kotlinx.serialization.decodeFromString
@@ -19,6 +19,14 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "launcher_settings")
+
+/**
+ * The Full ("Pro") entitlement, deliberately in its own store. Android's auto-backup excludes
+ * *files*, not keys, so an entitlement sharing [dataStore] would ride along to the cloud and could
+ * be restored onto another device — while excluding that file would throw away the user's settings
+ * backup too. Kept apart, `res/xml/data_extraction_rules.xml` can drop just this one.
+ */
+private val Context.entitlementStore: DataStore<Preferences> by preferencesDataStore(name = "entitlement")
 
 /** Full launcher configuration state. */
 @Serializable
@@ -44,7 +52,7 @@ data class LauncherSettings(
     val frictionEnabled: Boolean = true,
     val frictionSeconds: Int = 10,
     val amoledDark: Boolean = true,
-    val accentColor: Int = 0, // index into AccentColors; 0 = monochrome
+    val accentColor: Int = 0, // >= 0: index into AccentColors (0 = monochrome); < 0: custom ARGB
     // Home screen customization
     val clockSize: Int = 95,          // clock size in sp
     val dateSize: Int = 22,           // date size in sp
@@ -66,9 +74,6 @@ data class LauncherSettings(
     val alphabetIndex: Boolean = true, // alphabet scrubber on the side
     val scrubberWidth: Int = 49,       // touch band width of the scrubber, in dp
     val searchBarBottom: Boolean = false, // false = search bar on top, true = bottom
-    val drawerTopSpace: Int = 0,       // extra space above the drawer content, in dp
-    val drawerShowTitle: Boolean = true,
-    val drawerTitle: String = "",      // blank → localized default "Apps"
     // Quick-launch app (swipe toward quickLaunchDir)
     val quickLaunchPackage: String? = null,
     // First-run onboarding completed?
@@ -106,9 +111,6 @@ fun LauncherSettings.gated(isPro: Boolean): LauncherSettings {
         alphabetIndex = d.alphabetIndex,
         scrubberWidth = d.scrubberWidth,
         searchBarBottom = d.searchBarBottom,
-        drawerTopSpace = d.drawerTopSpace,
-        drawerShowTitle = d.drawerShowTitle,
-        drawerTitle = d.drawerTitle,
     )
 }
 
@@ -154,12 +156,9 @@ class SettingsRepository(private val context: Context) {
         val ALPHABET_INDEX = booleanPreferencesKey("alphabet_index")
         val SCRUBBER_WIDTH = intPreferencesKey("scrubber_width")
         val SEARCH_BAR_BOTTOM = booleanPreferencesKey("search_bar_bottom")
-        val DRAWER_TOP_SPACE = intPreferencesKey("drawer_top_space")
-        val DRAWER_SHOW_TITLE = booleanPreferencesKey("drawer_show_title")
-        val DRAWER_TITLE = stringPreferencesKey("drawer_title")
         val QUICK_LAUNCH_PKG = stringPreferencesKey("quick_launch_pkg")
         val ONBOARDED = booleanPreferencesKey("onboarded")
-        val PRO = booleanPreferencesKey("pro_unlocked")
+        val PRO = booleanPreferencesKey("pro_unlocked")   // lives in entitlementStore, not dataStore
     }
 
     /**
@@ -191,7 +190,10 @@ class SettingsRepository(private val context: Context) {
         return Triple(out[0], out[1], out[2])
     }
 
-    val settings: Flow<LauncherSettings> = context.dataStore.data.map { p ->
+    val settings: Flow<LauncherSettings> = combine(
+        context.dataStore.data,
+        context.entitlementStore.data,
+    ) { p, ent ->
         val (wDir, qDir, dDir) = readDirs(p)
         LauncherSettings(
             favorites = p[Keys.FAVORITES]?.split("\n")?.filter { it.isNotBlank() } ?: emptyList(),
@@ -232,12 +234,9 @@ class SettingsRepository(private val context: Context) {
             alphabetIndex = p[Keys.ALPHABET_INDEX] ?: true,
             scrubberWidth = p[Keys.SCRUBBER_WIDTH] ?: 49,
             searchBarBottom = p[Keys.SEARCH_BAR_BOTTOM] ?: false,
-            drawerTopSpace = p[Keys.DRAWER_TOP_SPACE] ?: 0,
-            drawerShowTitle = p[Keys.DRAWER_SHOW_TITLE] ?: true,
-            drawerTitle = p[Keys.DRAWER_TITLE] ?: "",
             quickLaunchPackage = p[Keys.QUICK_LAUNCH_PKG],
             onboarded = p[Keys.ONBOARDED] ?: false,
-            pro = p[Keys.PRO] ?: false,
+            pro = ent[Keys.PRO] ?: false,
         )
     }
 
@@ -346,9 +345,6 @@ class SettingsRepository(private val context: Context) {
         p[Keys.ALPHABET_INDEX] = s.alphabetIndex
         p[Keys.SCRUBBER_WIDTH] = s.scrubberWidth
         p[Keys.SEARCH_BAR_BOTTOM] = s.searchBarBottom
-        p[Keys.DRAWER_TOP_SPACE] = s.drawerTopSpace
-        p[Keys.DRAWER_SHOW_TITLE] = s.drawerShowTitle
-        p[Keys.DRAWER_TITLE] = s.drawerTitle
         p[Keys.ONBOARDED] = s.onboarded
         if (s.quickLaunchPackage != null) p[Keys.QUICK_LAUNCH_PKG] = s.quickLaunchPackage
         else p.remove(Keys.QUICK_LAUNCH_PKG)
@@ -395,11 +391,8 @@ class SettingsRepository(private val context: Context) {
     suspend fun setAlphabetIndex(v: Boolean) = putBool(Keys.ALPHABET_INDEX, v)
     suspend fun setScrubberWidth(v: Int) = context.dataStore.edit { it[Keys.SCRUBBER_WIDTH] = v }
     suspend fun setSearchBarBottom(v: Boolean) = putBool(Keys.SEARCH_BAR_BOTTOM, v)
-    suspend fun setDrawerTopSpace(v: Int) = context.dataStore.edit { it[Keys.DRAWER_TOP_SPACE] = v }
-    suspend fun setDrawerShowTitle(v: Boolean) = putBool(Keys.DRAWER_SHOW_TITLE, v)
-    suspend fun setDrawerTitle(v: String) = context.dataStore.edit { it[Keys.DRAWER_TITLE] = v.trim() }
     suspend fun setOnboarded(v: Boolean) = putBool(Keys.ONBOARDED, v)
-    suspend fun setPro(v: Boolean) = putBool(Keys.PRO, v)
+    suspend fun setPro(v: Boolean) { context.entitlementStore.edit { it[Keys.PRO] = v } }
     suspend fun setQuickLaunchPackage(pkg: String?) = context.dataStore.edit { p ->
         if (pkg == null) p.remove(Keys.QUICK_LAUNCH_PKG) else p[Keys.QUICK_LAUNCH_PKG] = pkg
     }

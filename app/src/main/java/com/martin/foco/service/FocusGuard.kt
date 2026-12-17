@@ -6,7 +6,11 @@ import java.util.concurrent.ConcurrentHashMap
  * In-memory coordination between the accessibility guard, the launcher and the block screen
  * ([BlockActivity]).
  *
- * - [showingFor] prevents the guard from relaunching a block while one is already on screen.
+ * - [showingFor] prevents the guard from relaunching a block while one is already on screen. It is
+ *   *provisional* until [BlockActivity] confirms it actually came up ([confirmShowing]): if the
+ *   activity launch is silently suppressed — Android 10+ / some OEMs drop background activity starts
+ *   without throwing, so the caller's `onFailure` never fires — the latch would otherwise stay set
+ *   forever and wedge the whole guard. An unconfirmed latch auto-expires after [CONFIRM_TTL_MS].
  * - [bridge] is a one-shot "just opened" pass, consumed when the app reaches the foreground: set
  *   when Foco launches an app or the user chose "open anyway", so that open itself isn't blocked.
  * - Sessions model friction as *once per sitting* rather than once per window event. Passing the
@@ -30,8 +34,36 @@ object FocusGuard {
     /** How long a Foco-launched / "open anyway" open stays exempt while the app comes to the fore. */
     const val BRIDGE_MS = 12_000L
 
-    @Volatile
-    var showingFor: String? = null
+    /** Grace for a just-set block latch to be confirmed on screen before it's treated as stuck. */
+    private const val CONFIRM_TTL_MS = 6_000L
+
+    @Volatile private var showingPkg: String? = null
+    @Volatile private var showingConfirmed = false
+    @Volatile private var showingDeadline = 0L
+
+    /**
+     * The package a block is currently shown for, or null. Reading it drops a *provisional* latch
+     * that was never confirmed on screen within [CONFIRM_TTL_MS] (a suppressed activity start), so a
+     * dropped block can't disable the guard indefinitely. Setting a non-null value starts it
+     * provisional; [confirmShowing] pins it until it's explicitly cleared.
+     */
+    var showingFor: String?
+        get() {
+            val pkg = showingPkg ?: return null
+            if (showingConfirmed || System.currentTimeMillis() < showingDeadline) return pkg
+            showingPkg = null
+            return null
+        }
+        set(value) {
+            showingPkg = value
+            showingConfirmed = false
+            showingDeadline = if (value == null) 0L else System.currentTimeMillis() + CONFIRM_TTL_MS
+        }
+
+    /** [BlockActivity] reached the screen: pin the latch so it holds until the block is dismissed. */
+    fun confirmShowing() {
+        if (showingPkg != null) showingConfirmed = true
+    }
 
     /** Deadline standing for "in the foreground": the sitting can't age out while the app is up. */
     private const val IN_USE = Long.MAX_VALUE

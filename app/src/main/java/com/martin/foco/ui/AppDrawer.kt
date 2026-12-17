@@ -197,16 +197,12 @@ fun AppDrawer(
             .imePadding()
             .then(swipeDownModifier),
     ) {
-        // Header (configurable title filling the top area) so the list starts lower and the top is
-        // useful. Hidden while searching to give the results more room.
+        // Header (title filling the top area) so the list starts lower and the top is useful.
+        // Hidden while searching to give the results more room.
         if (query.isBlank()) {
-            DrawerHeader(
-                state = state,
-                headerAlign = headerAlign,
-                textAlign = textAlign,
-            )
+            DrawerHeader(headerAlign = headerAlign, textAlign = textAlign)
         } else {
-            Spacer(Modifier.height(maxOf(s.drawerTopSpace, SCREEN_TOP_OFFSET_DP).dp))
+            Spacer(Modifier.height(SCREEN_TOP_OFFSET_DP.dp))
         }
 
         if (!s.searchBarBottom) {
@@ -310,27 +306,21 @@ fun AppDrawer(
     }
 }
 
-/** Top area of the drawer: the configurable title, with the configured top space above it. */
+/** Top area of the drawer: the title, on the shared base offset of titled screens. */
 @Composable
 private fun DrawerHeader(
-    state: LauncherUiState,
     headerAlign: Alignment.Horizontal,
     textAlign: TextAlign,
 ) {
-    val s = state.settings
-    // The configurable top space never goes below the shared base offset of titled screens.
-    Spacer(Modifier.height(maxOf(s.drawerTopSpace, SCREEN_TOP_OFFSET_DP).dp))
-    if (!s.drawerShowTitle) return
-
+    Spacer(Modifier.height(SCREEN_TOP_OFFSET_DP.dp))
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 28.dp, vertical = 8.dp),
         horizontalAlignment = headerAlign,
     ) {
-        val title = s.drawerTitle.ifBlank { stringResource(R.string.drawer_default_title) }
         Text(
-            title,
+            stringResource(R.string.drawer_default_title),
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = textAlign,

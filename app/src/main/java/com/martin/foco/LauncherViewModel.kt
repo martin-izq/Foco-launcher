@@ -30,6 +30,13 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
+/**
+ * Backups are read leniently: a backup written by an older build carries keys for preferences that
+ * no longer exist (the drawer title/top-space customization, for one), and the strict parser would
+ * reject the whole file over them.
+ */
+private val backupJson = Json { ignoreUnknownKeys = true }
+
 /** Everything a backup carries: preferences + placed widgets (entitlement is @Transient, never exported). */
 @Serializable
 data class BackupData(
@@ -79,6 +86,17 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             }
             LauncherUiState(settings, apps, visible, favs, usage, widgets)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LauncherUiState())
+
+    /**
+     * The stored settings, before [gated] pins the Full-only ones to their defaults. Only the backup
+     * export may read this: exporting the gated view would write defaults for every locked
+     * preference, and importing that file back would overwrite the values the user still has.
+     *
+     * Eager, not [SharingStarted.WhileSubscribed]: nothing collects it, so a lazy flow would hand
+     * the export a placeholder.
+     */
+    private val rawSettings: StateFlow<LauncherSettings> =
+        settingsRepo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, LauncherSettings())
 
     /**
      * False until the first settings value is read from DataStore. Lets the UI avoid flashing the
@@ -139,7 +157,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Serializes settings + widgets to JSON (for backup export). */
     fun exportSettingsJson(): String =
-        Json.encodeToString(BackupData(uiState.value.settings, uiState.value.widgets))
+        Json.encodeToString(BackupData(rawSettings.value, uiState.value.widgets))
 
     /**
      * Restores a backup JSON. Accepts the new combined format ({settings, widgets}) and, for
@@ -147,14 +165,14 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
      * Returns false if it couldn't be parsed.
      */
     fun importSettings(json: String): Boolean {
-        runCatching { Json.decodeFromString<BackupData>(json) }.getOrNull()?.let { backup ->
+        runCatching { backupJson.decodeFromString<BackupData>(json) }.getOrNull()?.let { backup ->
             viewModelScope.launch {
                 settingsRepo.importSettings(backup.settings)
                 widgetsRepo.replaceAll(backup.widgets)
             }
             return true
         }
-        val legacy = runCatching { Json.decodeFromString<LauncherSettings>(json) }.getOrNull() ?: return false
+        val legacy = runCatching { backupJson.decodeFromString<LauncherSettings>(json) }.getOrNull() ?: return false
         viewModelScope.launch { settingsRepo.importSettings(legacy) }
         return true
     }
@@ -181,9 +199,6 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun setAlphabetIndex(v: Boolean) { viewModelScope.launch { settingsRepo.setAlphabetIndex(v) } }
     fun setScrubberWidth(v: Int) { viewModelScope.launch { settingsRepo.setScrubberWidth(v) } }
     fun setSearchBarBottom(v: Boolean) { viewModelScope.launch { settingsRepo.setSearchBarBottom(v) } }
-    fun setDrawerTopSpace(v: Int) { viewModelScope.launch { settingsRepo.setDrawerTopSpace(v) } }
-    fun setDrawerShowTitle(v: Boolean) { viewModelScope.launch { settingsRepo.setDrawerShowTitle(v) } }
-    fun setDrawerTitle(v: String) { viewModelScope.launch { settingsRepo.setDrawerTitle(v) } }
     fun setQuickLaunchPackage(pkg: String?) { viewModelScope.launch { settingsRepo.setQuickLaunchPackage(pkg) } }
     fun setOnboarded(v: Boolean) { viewModelScope.launch { settingsRepo.setOnboarded(v) } }
     fun setPro(v: Boolean) { viewModelScope.launch { settingsRepo.setPro(v) } }

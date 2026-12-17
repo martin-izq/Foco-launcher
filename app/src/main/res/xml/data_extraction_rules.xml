@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Backup rules for API 31+. Preferences and placed widgets are worth carrying to a new phone, but
+  the Full entitlement is not a preference: it belongs to the purchase, not to the device, so it
+  must never travel by backup. It lives in its own DataStore file precisely so it can be dropped
+  here (backup rules exclude files, not keys).
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="datastore/entitlement.preferences_pb" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="datastore/entitlement.preferences_pb" />
+    </device-transfer>
+</data-extraction-rules>

@@ -1,6 +1,6 @@
 # Privacy Policy — Foco
 
-_Last updated: 2026-07-08_
+_Last updated: 2026-08-03_
 
 **Foco** is a minimalist Android launcher. This policy explains what it does with
 your information. In short: **Foco collects nothing, stores everything on your
@@ -25,10 +25,20 @@ the app.
 - **Usage access (`PACKAGE_USAGE_STATS`)** — optional. If you grant it, Foco
   shows your screen time and can enforce per-app daily limits. Usage data is read
   on-device and never stored or shared.
-- **Accessibility service** — optional. If you enable it, Foco can pull down the
-  notification shade (swipe) and lock the screen (double tap). The service does
-  **not** read, log, or transmit screen content; it only performs those two
-  actions on your request.
+- **Accessibility service** — optional. If you enable it, Foco can (a) pull down
+  the notification shade (swipe) and lock the screen (double tap), and (b) apply
+  the focus blocks, daily limits and friction screens you configured to apps
+  opened anywhere on the phone, not only from Foco. For (b) it reads the
+  **package name of the app currently in the foreground** and nothing else. The
+  service is configured with `canRetrieveWindowContent="false"`, so it is
+  technically incapable of reading what is on your screen. Foreground app names
+  are held in memory to make the block decision and are never written to disk,
+  logged, or transmitted.
+
+- **Notification access (`NotificationListenerService`)** — optional. If you
+  enable it, Foco shows a small unread count next to your apps. It reads only
+  **how many** clearable notifications each app has — never their title, text,
+  sender, or any other content. Nothing is stored or transmitted.
 - **Do Not Disturb access (`ACCESS_NOTIFICATION_POLICY`)** — optional. If you
   grant it, Foco can turn Do Not Disturb on during focus sessions and off
   afterwards. Nothing is read or transmitted.
@@ -49,4 +59,4 @@ If this policy changes, the updated version will be posted here.
 
 ## Contact
 
-Questions about privacy? Contact the developer at: **<your-contact-email>**
+Questions about privacy? Contact the developer at: **pmartin.izq@gmail.com**

@@ -30,6 +30,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -128,9 +130,11 @@ fun MenuItem(
     trailing: String? = null,
     destructive: Boolean = false,
     accent: Boolean = false,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     val tint = when {
+        !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
         destructive -> MaterialTheme.colorScheme.error
         accent -> FocusWarm
         else -> MaterialTheme.colorScheme.onSurface
@@ -138,7 +142,7 @@ fun MenuItem(
     Row(
         modifier
             .fillMaxWidth()
-            .clickableText(onClick)
+            .then(if (enabled) Modifier.clickableText(onClick) else Modifier)
             .padding(horizontal = 28.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -213,11 +217,26 @@ fun DialogButton(
     )
 }
 
-/** Thin, monochrome slider: a hairline track with a small knob. Tap or horizontal-drag to set. */
+/**
+ * Thin, monochrome slider: a hairline track with a small knob. Tap or horizontal-drag to set.
+ *
+ * [onChange] fires continuously while scrubbing; [onCommit] fires once the finger lifts, for
+ * callers that can't act per frame (one that asks for confirmation would ask on every pixel).
+ * Both are read through [rememberUpdatedState] so the long-lived gesture handlers never call back
+ * into a stale lambda — the handlers only restart when the range changes.
+ */
 @Composable
-fun MinimalSlider(value: Int, min: Int, max: Int, onChange: (Int) -> Unit) {
+fun MinimalSlider(
+    value: Int,
+    min: Int,
+    max: Int,
+    onCommit: (() -> Unit)? = null,
+    onChange: (Int) -> Unit,
+) {
     val range = (max - min).coerceAtLeast(1)
     val fraction = ((value - min).toFloat() / range).coerceIn(0f, 1f)
+    val change by rememberUpdatedState(onChange)
+    val commit by rememberUpdatedState(onCommit)
     BoxWithConstraints(
         Modifier
             .fillMaxWidth()
@@ -225,13 +244,14 @@ fun MinimalSlider(value: Int, min: Int, max: Int, onChange: (Int) -> Unit) {
             // Tap to set; horizontal drag to scrub — vertical scrolls pass through to the list.
             .pointerInput(min, max) {
                 detectTapGestures { pos ->
-                    onChange((min + (pos.x / size.width.toFloat()).coerceIn(0f, 1f) * range).roundToInt())
+                    change((min + (pos.x / size.width.toFloat()).coerceIn(0f, 1f) * range).roundToInt())
+                    commit?.invoke()
                 }
             }
             .pointerInput(min, max) {
-                detectHorizontalDragGestures { change, _ ->
-                    onChange((min + (change.position.x / size.width.toFloat()).coerceIn(0f, 1f) * range).roundToInt())
-                    change.consume()
+                detectHorizontalDragGestures(onDragEnd = { commit?.invoke() }) { ch, _ ->
+                    change((min + (ch.position.x / size.width.toFloat()).coerceIn(0f, 1f) * range).roundToInt())
+                    ch.consume()
                 }
             },
         contentAlignment = Alignment.CenterStart,

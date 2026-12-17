@@ -36,6 +36,9 @@ class BlockActivity : ComponentActivity() {
             finish()
             return
         }
+        // Confirm the guard's provisional latch: we actually made it on screen, so it won't time out
+        // and re-enable blocking under us while this block is up.
+        FocusGuard.confirmShowing()
         val label = intent.getStringExtra(EXTRA_LABEL) ?: pkg
         val type = intent.getIntExtra(EXTRA_TYPE, TYPE_FRICTION)
         val used = intent.getLongExtra(EXTRA_USED, 0L)

@@ -1,6 +1,7 @@
 package com.martin.foco.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.RepeatMode
@@ -8,6 +9,10 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -22,7 +27,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +44,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.martin.foco.ui.theme.FocusWarm
+import kotlinx.coroutines.delay
 
 /**
  * Full-screen scaffold shared by the three block moments (friction, daily limit, focus session).
@@ -184,4 +194,96 @@ fun BlockQuietAction(text: String, enabled: Boolean = true, onClick: () -> Unit)
             .then(if (enabled) Modifier.clickableText(onClick) else Modifier)
             .padding(horizontal = 12.dp, vertical = 8.dp),
     )
+}
+
+/** Seconds left on a pause, ticking down to 0. Starts over only if the screen is recreated. */
+@Composable
+fun rememberBlockCountdown(seconds: Int): Int {
+    var remaining by remember { mutableIntStateOf(seconds) }
+    LaunchedEffect(Unit) {
+        while (remaining > 0) {
+            delay(1000)
+            remaining -= 1
+        }
+    }
+    return remaining
+}
+
+/**
+ * The choreography shared by the screens where the wait *reveals* the escape instead of merely
+ * enabling it. While the countdown runs there is nothing to act on — only the breathing number and
+ * the calm [keepText] at the bottom. At zero the number dissolves, [keepText] rises into its place
+ * as the centerpiece, and [escapeText] fades in, quiet, where [keepText] used to sit.
+ *
+ * So the conservative choice is never harder to reach than the escape, and the escape can't be
+ * stared at before the pause is over. Two screens wear it, with the roles swapped: friction before
+ * opening an app (keep = "not now", escape = open it anyway) and [ConfirmReleaseScreen] before
+ * loosening a lock (keep = leave the lock alone, escape = the loosening change itself).
+ *
+ * Owns the vertical rhythm from the body down to the actions, so callers just place it last.
+ */
+@Composable
+fun ColumnScope.BlockReveal(
+    remaining: Int,
+    keepText: String,
+    onKeep: () -> Unit,
+    escapeText: String,
+    onEscape: () -> Unit,
+) {
+    val done = remaining <= 0
+    Spacer(Modifier.weight(1f))
+    RevealCountdownSlot(remaining = remaining, done = done, keepText = keepText, onKeep = onKeep)
+    Spacer(Modifier.weight(1f))
+    RevealActionSlot(done = done, keepText = keepText, onKeep = onKeep, escapeText = escapeText, onEscape = onEscape)
+}
+
+/**
+ * Centerpiece: the countdown fades out and, once it's over, [keepText] rises into its place as the
+ * prominent action. [BlockCountdown] keeps the 120dp slot even at zero, so nothing jumps when the
+ * pill takes over. Kept in its own composable so [AnimatedVisibility] resolves against the [Box]'s
+ * scope rather than the outer `ColumnScope` overload.
+ */
+@Composable
+private fun RevealCountdownSlot(remaining: Int, done: Boolean, keepText: String, onKeep: () -> Unit) {
+    Box(contentAlignment = Alignment.Center) {
+        BlockCountdown(remaining)
+        AnimatedVisibility(
+            visible = done,
+            enter = fadeIn(tween(400)) + slideInVertically(tween(400)) { it / 3 },
+            exit = fadeOut(),
+        ) {
+            BlockPrimaryAction(keepText, onClick = onKeep)
+        }
+    }
+}
+
+/**
+ * Bottom slot: [keepText] waits here, calm, during the count; when it's over it hands the spot to
+ * [escapeText] (rising up out of it, quiet on purpose).
+ */
+@Composable
+private fun RevealActionSlot(
+    done: Boolean,
+    keepText: String,
+    onKeep: () -> Unit,
+    escapeText: String,
+    onEscape: () -> Unit,
+) {
+    Box(Modifier.height(56.dp), contentAlignment = Alignment.Center) {
+        AnimatedVisibility(
+            visible = !done,
+            enter = fadeIn(),
+            exit = fadeOut() + slideOutVertically(tween(400)) { -it / 3 },
+        ) {
+            BlockPrimaryAction(keepText, onClick = onKeep)
+        }
+        AnimatedVisibility(
+            visible = done,
+            enter = fadeIn(tween(400, delayMillis = 120)) +
+                slideInVertically(tween(400, delayMillis = 120)) { it / 2 },
+            exit = fadeOut(),
+        ) {
+            BlockQuietAction(text = escapeText, onClick = onEscape)
+        }
+    }
 }

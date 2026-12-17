@@ -18,12 +18,12 @@ val hasReleaseKeystore = keystoreProps.getProperty("storeFile") != null
 
 android {
     namespace = "com.martin.foco"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.martin.foco"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0"
     }

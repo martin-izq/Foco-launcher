@@ -123,6 +123,9 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
     var limitApp by remember { mutableStateOf<AppInfo?>(null) }
     var overLimitApp by remember { mutableStateOf<AppInfo?>(null) }
     var focusBlockApp by remember { mutableStateOf<AppInfo?>(null) }
+    // Single gate for every change that loosens a lock, wherever it's triggered from. Its host is
+    // rendered last in this Box so the pause lands above Settings and above any open dialog.
+    val releaseGate = rememberReleaseGate()
 
     // Show/hide the system status bar per the setting.
     val view = LocalView.current
@@ -268,7 +271,12 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
         } else {
         when (overlay) {
             Overlay.ScreenTime -> ScreenTimeScreen(state = state, onBack = { overlay = Overlay.None })
-            Overlay.Settings -> SettingsScreen(state = state, vm = vm, onBack = { overlay = Overlay.None })
+            Overlay.Settings -> SettingsScreen(
+                state = state,
+                vm = vm,
+                gate = releaseGate,
+                onBack = { overlay = Overlay.None },
+            )
             // Keep adjacent pages composed so hosted AppWidgetHostViews are not detached/re-attached
             // every time we return (re-attaching left them collapsed and invisible until a resize).
             Overlay.None -> HorizontalPager(
@@ -335,7 +343,18 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
                 onToggleFavorite = { vm.toggleFavorite(app) },
                 onRename = { renameApp = app; optionsApp = null },
                 onHide = { vm.setHidden(app, true) },
-                onToggleDistracting = { vm.setDistracting(app, app.packageName !in state.settings.distracting) },
+                // Marking goes straight through; unmarking is a loosening change and waits. The
+                // sheet dismisses itself right after this callback, which is what lets the
+                // full-screen pause show (it can't draw over the menu's own Dialog window).
+                onToggleDistracting = {
+                    if (app.packageName !in state.settings.distracting) {
+                        vm.setDistracting(app, true)
+                    } else {
+                        releaseGate.ask(
+                            ReleaseAction.Distracting(app.displayLabel(state.settings.renames))
+                        ) { vm.setDistracting(app, false) }
+                    }
+                },
                 onSetLimit = { limitApp = app; optionsApp = null },
                 onInfo = { vm.openAppInfo(app) },
                 onUninstall = { vm.uninstall(app) },
@@ -367,12 +386,23 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
             )
         }
 
-        // Time-limit picker (from the app options menu)
+        // Time-limit picker (from the app options menu). Setting a first limit or tightening one is
+        // immediate; raising or clearing an existing limit waits.
         limitApp?.let { app ->
+            val current = state.settings.appLimits[app.packageName]
             TimeLimitDialog(
                 appLabel = app.displayLabel(state.settings.renames),
-                currentMinutes = state.settings.appLimits[app.packageName],
-                onSelect = { minutes -> vm.setAppLimit(app, minutes); limitApp = null },
+                currentMinutes = current,
+                onSelect = { minutes ->
+                    limitApp = null
+                    if (current != null && (minutes == null || minutes > current)) {
+                        releaseGate.ask(
+                            ReleaseAction.Limit(app.displayLabel(state.settings.renames), minutes)
+                        ) { vm.setAppLimit(app, minutes) }
+                    } else {
+                        vm.setAppLimit(app, minutes)
+                    }
+                },
                 onDismiss = { limitApp = null },
             )
         }
@@ -427,5 +457,9 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
             )
         }
         }
+
+        // The pause before any lock gets loosened. Last in the Box on purpose: it has to land above
+        // Settings (where most of these changes start) and above every other overlay.
+        ReleaseGateHost(releaseGate)
     }
 }

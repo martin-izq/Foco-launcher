@@ -146,26 +146,37 @@ class NotificationAccessibilityService : AccessibilityService() {
 
         val now = System.currentTimeMillis()
         val ldt = LocalDateTime.now()
-        val decision = decideBlock(
-            pkg = pkg,
-            settings = s,
-            usedTodayMs = usageToday[pkg] ?: 0L,
-            nowMs = now,
-            weekday = ldt.dayOfWeek.value,
-            minuteOfDay = ldt.hour * 60 + ldt.minute,
-        )
-        if (decision is BlockDecision.Allow) return
+        val weekday = ldt.dayOfWeek.value
+        val minuteOfDay = ldt.hour * 60 + ldt.minute
+        // Cheap gate on the cached snapshot so an Allow never latches; the figures the screen shows
+        // are read fresh below.
+        if (decideBlock(pkg, s, usageToday[pkg] ?: 0L, now, weekday, minuteOfDay) is BlockDecision.Allow) return
 
+        // Latch now so a burst of events can't stack blocks, then finish off the main thread. The 60s
+        // snapshot lags and, for a friction-only app, nothing else refreshes it — the shown "used
+        // today", its share and the message tone would be stale (or zero before the first snapshot).
+        // Reading it fresh here also makes the total match the launcher's (same event-based sum).
         FocusGuard.showingFor = pkg
-        runCatching {
-            startActivity(
-                BlockActivity.intent(
-                    this, pkg, label(pkg), decision, s.frictionSeconds, s.amoledDark, s.accentColor,
-                    totalTodayMs = usageToday.values.sum(),
+        scope.launch {
+            val fresh = runCatching { usageRepo.perAppToday() }.getOrNull()?.also { usageToday = it }
+                ?: usageToday
+            val decision = decideBlock(pkg, s, fresh[pkg] ?: 0L, now, weekday, minuteOfDay)
+            // Usage only grows during the day, so this rarely flips — but keep the latch honest if it
+            // does (Friction can upgrade to LimitReached; an Allow just releases the latch).
+            if (decision is BlockDecision.Allow) {
+                FocusGuard.showingFor = null
+                return@launch
+            }
+            if (FocusGuard.showingFor != pkg) return@launch   // latch expired or moved on
+            runCatching {
+                startActivity(
+                    BlockActivity.intent(
+                        this@NotificationAccessibilityService, pkg, label(pkg), decision,
+                        s.frictionSeconds, s.amoledDark, s.accentColor, totalTodayMs = fresh.values.sum(),
+                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 )
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
-        }.onFailure { FocusGuard.showingFor = null }
+            }.onFailure { FocusGuard.showingFor = null }
+        }
     }
 
     /**

@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -48,7 +49,9 @@ import com.martin.foco.ui.MinimalMenu
 import com.martin.foco.ui.SCREEN_TOP_OFFSET_DP
 import com.martin.foco.ui.clickableText
 import com.martin.foco.ui.stableStatusBarsPadding
+import com.martin.foco.util.openNotificationShade
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -70,8 +73,60 @@ fun WidgetScreen(
     var optionsTarget by remember { mutableStateOf<Int?>(null) }
     var removeTarget by remember { mutableStateOf<Int?>(null) }
 
+    val context = LocalContext.current
+    val scrollState = rememberScrollState()
+
     // Removing the last widget leaves nothing to edit, so the mode shouldn't survive it.
     val inEditMode = editing && controller != null && placements.isNotEmpty()
+
+    // Swipe down from the very top of the widgets page opens the notification shade, matching the
+    // home screen. We watch the Initial pass (before verticalScroll and any widget's own scroll
+    // claim the gesture) and only capture when the page can't scroll up any further and the drag is
+    // clearly downward, so scrolling the widgets stays untouched. Disabled while editing, where the
+    // grab bar owns vertical drags. Measured with positionChangeIgnoreConsumed like the drawer's.
+    val swipeDownModifier = if (!inEditMode) {
+        Modifier.pointerInput(Unit) {
+            val thresholdPx = 60.dp.toPx()
+            val slop = viewConfiguration.touchSlop
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                val atTop = !scrollState.canScrollBackward
+                var totalDx = 0f
+                var totalDy = 0f
+                var decided = false
+                var capture = false
+                var fired = false
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    if (!change.pressed) break
+                    val pc = change.positionChangeIgnoreConsumed()
+                    totalDx += pc.x
+                    totalDy += pc.y
+                    if (!decided) {
+                        if (abs(totalDy) > slop || abs(totalDx) > slop) {
+                            decided = true
+                            capture = atTop && totalDy > 0 && abs(totalDy) > abs(totalDx)
+                            if (!capture) break
+                        }
+                    }
+                    if (capture) {
+                        change.consume()
+                        if (!fired && totalDy >= thresholdPx) {
+                            fired = true
+                            if (!openNotificationShade(context)) {
+                                android.widget.Toast.makeText(
+                                    context,
+                                    context.getString(R.string.home_notif_gesture_disabled),
+                                    android.widget.Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    } else Modifier
 
     // Reset the underlying flag too, not just the derived one: otherwise adding a widget later would
     // silently re-enter edit mode (inEditMode would flip back to true on its own).
@@ -89,7 +144,8 @@ fun WidgetScreen(
             // Not while editing: there the grab bar owns the drag and the menu would only get in
             // the way of adjusting a widget.
             .onLongPress(enabled = controller != null && !inEditMode) { showMenu = true }
-            .verticalScroll(rememberScrollState()),
+            .then(swipeDownModifier)
+            .verticalScroll(scrollState),
     ) {
         Row(
             Modifier

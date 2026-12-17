@@ -20,6 +20,17 @@ data class FocusSession(
     /** True if this session is active on weekday [day] (1..7) at [minute] of day. */
     fun isActiveAt(day: Int, minute: Int): Boolean =
         enabled && day in days && start < end && minute >= start && minute < end
+
+    /**
+     * True if this edit of [previous] blocks for less time than it did — a shorter daily window, or
+     * the same window on fewer days. Either one loosens the schedule, so it goes through the release
+     * pause; widening it doesn't.
+     *
+     * Deliberately not a comparison of total blocked minutes: trading two long days for five short
+     * ones can come out even on the arithmetic while removing the hours that actually mattered.
+     */
+    fun coversLessThan(previous: FocusSession): Boolean =
+        (end - start) < (previous.end - previous.start) || !days.containsAll(previous.days)
 }
 
 /** Formats a minute-of-day as HH:mm. */
