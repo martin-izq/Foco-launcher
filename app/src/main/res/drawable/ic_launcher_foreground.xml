@@ -1,15 +1,26 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Minimalist light bulb ("foco"): round glass over a narrower screw base. -->
-    <!-- Glass -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M34,46 a20,20 0 1 1 40,0 a20,20 0 1 1 -40,0 Z" />
-    <!-- Base / cap -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M46,64 h16 v12 a4,4 0 0 1 -4,4 h-8 a4,4 0 0 1 -4,-4 Z" />
+    <!-- Foco: a single point of warm light blooming out of OLED black.
+         "The brand is the light" — no object, just focus. -->
+    <path android:pathData="M54,54 m-53,0 a53,53 0 1,1 106,0 a53,53 0 1,1 -106,0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="54"
+                android:centerY="54"
+                android:gradientRadius="53">
+                <item android:offset="0.00" android:color="#FFFFF7E6" />
+                <item android:offset="0.05" android:color="#FFFDECC2" />
+                <item android:offset="0.13" android:color="#FFF4CE82" />
+                <item android:offset="0.26" android:color="#F2D8A24A" />
+                <item android:offset="0.45" android:color="#99BE8C36" />
+                <item android:offset="0.68" android:color="#33A66E22" />
+                <item android:offset="1.00" android:color="#00000000" />
+            </gradient>
+        </aapt:attr>
+    </path>
 </vector>

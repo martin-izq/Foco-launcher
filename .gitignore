@@ -1,5 +1,6 @@
 *.iml
 .gradle/
+.kotlin/
 /local.properties
 /.idea/
 .DS_Store
@@ -10,3 +11,10 @@
 .cxx
 local.properties
 .claude/
+# Release signing secrets — never commit
+keystore.properties
+*.jks
+*.keystore
+
+# Local settings export/backup
+foco-settings.json
