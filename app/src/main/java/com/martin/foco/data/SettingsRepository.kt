@@ -287,6 +287,17 @@ class SettingsRepository(private val context: Context) {
         p[Keys.DISTRACTING] = set
     }
 
+    /** Marks several apps as distracting at once (multi-select pickers). Only ever adds. */
+    suspend fun addDistracting(pkgs: Collection<String>) = context.dataStore.edit { p ->
+        p[Keys.DISTRACTING] = (p[Keys.DISTRACTING] ?: emptySet()) + pkgs
+    }
+
+    /** Appends apps to the favorites (onboarding), keeping order and skipping ones already there. */
+    suspend fun addFavorites(pkgs: List<String>) = context.dataStore.edit { p ->
+        val list = p[Keys.FAVORITES]?.split("\n")?.filter { it.isNotBlank() } ?: emptyList()
+        p[Keys.FAVORITES] = (list + pkgs.filterNot { it in list }).joinToString("\n")
+    }
+
     suspend fun rename(pkg: String, newName: String) = context.dataStore.edit { p ->
         val map = (p[Keys.RENAMES]?.let { decodeRenames(it) } ?: emptyMap()).toMutableMap()
         if (newName.isBlank()) map.remove(pkg) else map[pkg] = newName.trim()

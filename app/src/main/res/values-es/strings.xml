@@ -11,13 +11,9 @@
 
     <!-- Menú de opciones de app -->
     <string name="app_options_kicker">App</string>
-    <string name="app_options_add_favorite">Agregar a favoritos</string>
-    <string name="app_options_remove_favorite">Quitar de favoritos</string>
     <string name="app_options_move_up">Mover arriba ↑</string>
     <string name="app_options_move_down">Mover abajo ↓</string>
     <string name="app_options_rename">Renombrar</string>
-    <string name="app_options_mark_distracting">Marcar como distractora</string>
-    <string name="app_options_unmark_distracting">Quitar marca de distractora</string>
     <string name="app_options_distracting_locked">Bloqueado mientras el foco está activo</string>
     <string name="app_options_hide">Ocultar app</string>
     <string name="app_options_limit">Límite de tiempo</string>
@@ -362,4 +358,34 @@
     <string name="widget_picker_empty">No hay widgets disponibles.</string>
     <string name="widget_picker_loading">Cargando widgets…</string>
     <string name="widget_picker_search_hint">Buscar</string>
+    <!-- Your focus -->
+    <string name="your_focus_title">Tu foco</string>
+    <string name="settings_hub_your_focus_desc">Distracciones, límites y sesiones</string>
+    <string name="your_focus_now">Ahora</string>
+    <string name="your_focus_none">Sin sesión activa</string>
+    <string name="your_focus_start_hint">Tocá para empezar un foco</string>
+    <string name="your_focus_next">Próxima: %1$s · %2$s</string>
+    <string name="your_focus_today">hoy</string>
+    <string name="your_focus_tomorrow">mañana</string>
+    <string name="your_focus_left">Quedan %1$s · %2$s</string>
+    <string name="your_focus_distractions">Distracciones · %1$d</string>
+    <string name="your_focus_no_distractions">Todavía no elegiste distracciones.</string>
+    <string name="your_focus_rule_limit">%1$d min/día · usados %2$d</string>
+    <string name="your_focus_rule_pause">Solo pausa</string>
+    <string name="your_focus_rule_focus">Bloqueada en foco</string>
+    <string name="your_focus_sessions">Sesiones · %1$d</string>
+    <string name="your_focus_more_rules">Más reglas del foco</string>
+    <string name="your_focus_more_rules_desc">Pausa, bloqueo en todo el teléfono, modo estricto</string>
+    <string name="your_focus_add_distractions">Agregar distracciones</string>
+    <string name="your_focus_add_n">Agregar %1$d</string>
+    <string name="screentime_your_focus">Tu foco ›</string>
+    <string name="settings_perm_usage_needed">Tenés límites diarios: sin este permiso no se cuentan.</string>
+    <string name="app_options_used_of">%1$d de %2$d min hoy</string>
+    <string name="app_options_used">%1$d min hoy</string>
+    <string name="app_options_group_focus">Foco</string>
+    <string name="app_options_group_home">Inicio</string>
+    <string name="app_options_group_app">App</string>
+    <string name="app_options_distracting">Distracción</string>
+    <string name="app_options_favorite">Favorita</string>
+    <string name="app_options_add_widget">Agregar widget</string>
 </resources>

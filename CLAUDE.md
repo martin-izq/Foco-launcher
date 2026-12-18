@@ -47,9 +47,12 @@ UsageStatsManager  ──► UsageStatsRepository ──┘
 - `HomeScreen` (`quickLaunchDir`) captura el swipe hacia el lado del acceso rápido; ese lado nunca tiene página, así que el pager no lo consume.
 - Ambos pagers usan `beyondViewportPageCount = 1` para mantener vivas las `AppWidgetHostView` (si no, se desanclan y quedan invisibles al volver).
 
-Sobre el pager se superponen 2 overlays controlados por flags locales en `LauncherRoot`:
+Sobre el pager se superponen 3 overlays controlados por flags locales en `LauncherRoot`:
 - `ScreenTimeScreen`: estadísticas de uso (requiere permiso especial)
 - `SettingsScreen`: preferencias + gestión de apps ocultas
+- `YourFocusScreen` (**«Tu foco»**, `ui/YourFocusScreen.kt`): el centro del modo foco. Ahora (foco en curso con barra o próxima sesión; tocar abre `FocusControlScreen`), distracciones (marcadas o con límite, con su regla y el uso de hoy; tocar abre el menú de la app), sesiones (editor + switch, ambos con `ReleaseGate`) y «Agregar distracciones» (`AppChecklistDialog`, solo agrega). Entradas: primera fila del hub de Ajustes, Tiempo de pantalla, toque largo en el reloj y el «Ver tu foco» de las pausas. Las reglas finas (fricción, `enforceBlocks`, estricto, DND) siguen en Ajustes › Modo foco, enlazadas como «Más reglas del foco». `yourFocusBack` recuerda a qué overlay volver.
+
+El menú de cada app (`AppOptionsSheet`) va en tres grupos con etiqueta: Foco (Distracción con switch, Límite diario), Inicio (Favorita, mover, Agregar widget → `WidgetPicker` con la búsqueda precargada) y App (renombrar, ocultar, info, desinstalar). El encabezado muestra el uso de hoy si es distracción o tiene límite.
 
 En el primer arranque, `LauncherRoot` muestra `OnboardingScreen` en vez del pager mientras `settings.onboarded` sea false (wizard: bienvenida → poner como launcher por defecto → permisos opcionales → tips). Se gatea con `vm.settingsLoaded` (StateFlow que pasa a true tras la primera lectura de DataStore) para no mostrar un flash del onboarding antes de que carguen los settings reales.
 

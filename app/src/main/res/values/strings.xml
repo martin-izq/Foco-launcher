@@ -12,13 +12,9 @@
 
     <!-- App options sheet -->
     <string name="app_options_kicker">App</string>
-    <string name="app_options_add_favorite">Add to favorites</string>
-    <string name="app_options_remove_favorite">Remove from favorites</string>
     <string name="app_options_move_up">Move up ↑</string>
     <string name="app_options_move_down">Move down ↓</string>
     <string name="app_options_rename">Rename</string>
-    <string name="app_options_mark_distracting">Mark as distracting</string>
-    <string name="app_options_unmark_distracting">Remove distracting mark</string>
     <string name="app_options_distracting_locked">Locked while focus is on</string>
     <string name="app_options_hide">Hide app</string>
     <string name="app_options_limit">Time limit</string>
@@ -363,4 +359,34 @@
     <string name="widget_picker_empty">No widgets available.</string>
     <string name="widget_picker_loading">Loading widgets…</string>
     <string name="widget_picker_search_hint">Search</string>
+    <!-- Your focus -->
+    <string name="your_focus_title">Your focus</string>
+    <string name="settings_hub_your_focus_desc">Distractions, limits and sessions</string>
+    <string name="your_focus_now">Now</string>
+    <string name="your_focus_none">No active session</string>
+    <string name="your_focus_start_hint">Tap to start a focus</string>
+    <string name="your_focus_next">Next: %1$s · %2$s</string>
+    <string name="your_focus_today">today</string>
+    <string name="your_focus_tomorrow">tomorrow</string>
+    <string name="your_focus_left">%1$s left · %2$s</string>
+    <string name="your_focus_distractions">Distractions · %1$d</string>
+    <string name="your_focus_no_distractions">You haven\'t picked any distractions yet.</string>
+    <string name="your_focus_rule_limit">%1$d min/day · used %2$d</string>
+    <string name="your_focus_rule_pause">Pause only</string>
+    <string name="your_focus_rule_focus">Blocked in focus</string>
+    <string name="your_focus_sessions">Sessions · %1$d</string>
+    <string name="your_focus_more_rules">More focus rules</string>
+    <string name="your_focus_more_rules_desc">Pause, blocking everywhere, strict mode</string>
+    <string name="your_focus_add_distractions">Add distractions</string>
+    <string name="your_focus_add_n">Add %1$d</string>
+    <string name="screentime_your_focus">Your focus ›</string>
+    <string name="settings_perm_usage_needed">You have daily limits: without this permission they aren\'t counted.</string>
+    <string name="app_options_used_of">%1$d of %2$d min today</string>
+    <string name="app_options_used">%1$d min today</string>
+    <string name="app_options_group_focus">Focus</string>
+    <string name="app_options_group_home">Home</string>
+    <string name="app_options_group_app">App</string>
+    <string name="app_options_distracting">Distraction</string>
+    <string name="app_options_favorite">Favorite</string>
+    <string name="app_options_add_widget">Add widget</string>
 </resources>

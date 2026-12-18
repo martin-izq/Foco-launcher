@@ -62,9 +62,10 @@ private data class WidgetEntry(
 fun WidgetPicker(
     controller: WidgetController,
     onDismiss: () -> Unit,
+    initialQuery: String = "",   // prefilled search, e.g. the app whose widgets were asked for
 ) {
     val context = LocalContext.current
-    var query by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf(initialQuery) }
 
     // Reading every provider's label goes through PackageManager once per widget, which is far
     // too slow for the composition thread: doing it inline froze the screen on open.

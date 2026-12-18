@@ -44,7 +44,7 @@ import com.martin.foco.ui.widgets.WidgetScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private enum class Overlay { None, ScreenTime, Settings }
+private enum class Overlay { None, ScreenTime, Settings, YourFocus }
 
 /** The two full-screen surfaces that can live on a side gesture. Quick-launch is an action, not a screen. */
 private enum class SideScreen { Widgets, Drawer }
@@ -115,8 +115,11 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
     }
 
     var overlay by remember { mutableStateOf(Overlay.None) }
-    // Settings opened from a pause's "See your focus" land on the focus page.
+    // Settings opened from "Your focus" › more rules land on the focus page.
     var settingsOnFocus by remember { mutableStateOf(false) }
+    // Where back from "Your focus" returns (home, Settings or Screen time).
+    var yourFocusBack by remember { mutableStateOf(Overlay.None) }
+    var widgetQuery by remember { mutableStateOf("") }
     var optionsApp by remember { mutableStateOf<AppInfo?>(null) }
     // Whether the current options menu was opened from the app drawer (hides home-only actions).
     var optionsFromDrawer by remember { mutableStateOf(false) }
@@ -200,11 +203,14 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
         scope.launch { verticalPagerRef.value.scrollToPage(0) }
     }
     LaunchedEffect(Unit) { vm.goHome.collect { resetToHome() } }
-    // "See your focus" from any pause. ponytail: lands on Settings › Focus until "Tu foco" exists.
+    // "See your focus" from any pause: dismiss the pause, open "Your focus" over home.
     val openFocus: () -> Unit = {
         resetToHome()
-        settingsOnFocus = true
-        overlay = Overlay.Settings
+        overlay = Overlay.YourFocus
+    }
+    val openYourFocusFrom: (Overlay) -> Unit = { from ->
+        yourFocusBack = from
+        overlay = Overlay.YourFocus
     }
     val openFocusRequest by vm.openFocusRequest.collectAsState()
     LaunchedEffect(openFocusRequest) {
@@ -286,12 +292,33 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
             OnboardingScreen(vm = vm, onFinish = { vm.setOnboarded(true) })
         } else {
         when (overlay) {
-            Overlay.ScreenTime -> ScreenTimeScreen(state = state, onBack = { overlay = Overlay.None })
+            Overlay.ScreenTime -> ScreenTimeScreen(
+                state = state,
+                onBack = { overlay = Overlay.None },
+                onOpenYourFocus = { openYourFocusFrom(Overlay.ScreenTime) },
+            )
+            Overlay.YourFocus -> {
+                androidx.activity.compose.BackHandler { overlay = yourFocusBack; yourFocusBack = Overlay.None }
+                YourFocusScreen(
+                    state = state,
+                    vm = vm,
+                    gate = releaseGate,
+                    onBack = { overlay = yourFocusBack; yourFocusBack = Overlay.None },
+                    onAppOptions = { optionsApp = it; optionsFromDrawer = true },
+                    onFocusControl = { showFocusControl = true },
+                    onMoreRules = {
+                        yourFocusBack = Overlay.None
+                        settingsOnFocus = true
+                        overlay = Overlay.Settings
+                    },
+                )
+            }
             Overlay.Settings -> SettingsScreen(
                 state = state,
                 vm = vm,
                 gate = releaseGate,
                 onBack = { overlay = Overlay.None; settingsOnFocus = false },
+                onOpenYourFocus = { settingsOnFocus = false; openYourFocusFrom(Overlay.Settings) },
                 startOnFocus = settingsOnFocus,
             )
             // Keep adjacent pages composed so hosted AppWidgetHostViews are not detached/re-attached
@@ -318,6 +345,7 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
                                 onOpenScreenTime = { overlay = Overlay.ScreenTime },
                                 onOpenSettings = { overlay = Overlay.Settings },
                                 onOpenClock = { vm.openAlarms() },
+                                onOpenYourFocus = { openYourFocusFrom(Overlay.None) },
                                 onQuickLaunch = onQuickLaunch,
                                 quickLaunchDir = quickDir,
                                 drawerDir = drawerDir,
@@ -349,7 +377,11 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
         // Full-screen widget picker (hoisted here so it overlays the pager instead of bleeding
         // across pages when rendered inside a page).
         if (showWidgetPicker && widgetController != null) {
-            WidgetPicker(controller = widgetController, onDismiss = { showWidgetPicker = false })
+            WidgetPicker(
+                controller = widgetController,
+                onDismiss = { showWidgetPicker = false; widgetQuery = "" },
+                initialQuery = widgetQuery,
+            )
         }
 
         // Long-press app menu
@@ -357,7 +389,9 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
             AppOptionsSheet(
                 app = app,
                 settings = state.settings,
+                usedTodayMs = state.usage.perAppToday[app.packageName] ?: 0L,
                 onDismiss = { optionsApp = null },
+                onAddWidget = { widgetQuery = app.originalLabel; showWidgetPicker = true },
                 onToggleFavorite = { vm.toggleFavorite(app) },
                 onRename = { renameApp = app; optionsApp = null },
                 onHide = { vm.setHidden(app, true) },

@@ -37,6 +37,7 @@ import com.martin.foco.util.formatDurationShort
 fun ScreenTimeScreen(
     state: LauncherUiState,
     onBack: () -> Unit,
+    onOpenYourFocus: () -> Unit,
 ) {
     val context = LocalContext.current
     val usage = state.usage
@@ -86,6 +87,13 @@ fun ScreenTimeScreen(
                     stringResource(R.string.screentime_today_unlocks, usage.unlocksToday),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.secondary,
+                )
+                // From "how much" to "what Foco does about it".
+                Text(
+                    stringResource(R.string.screentime_your_focus),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(top = 12.dp).clickableText(onOpenYourFocus).padding(vertical = 6.dp),
                 )
 
                 Spacer(Modifier.height(24.dp))

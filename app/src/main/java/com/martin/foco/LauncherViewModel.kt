@@ -148,6 +148,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun moveFavorite(app: AppInfo, up: Boolean) { viewModelScope.launch { settingsRepo.moveFavorite(app.packageName, up) } }
     fun setHidden(app: AppInfo, hidden: Boolean) { viewModelScope.launch { settingsRepo.setHidden(app.packageName, hidden) } }
     fun setDistracting(app: AppInfo, v: Boolean) { viewModelScope.launch { settingsRepo.setDistracting(app.packageName, v) } }
+    fun addDistracting(pkgs: Collection<String>) { viewModelScope.launch { settingsRepo.addDistracting(pkgs) } }
+    fun addFavorites(pkgs: List<String>) { viewModelScope.launch { settingsRepo.addFavorites(pkgs) } }
     fun rename(app: AppInfo, newName: String) { viewModelScope.launch { settingsRepo.rename(app.packageName, newName) } }
     fun setAppLimit(app: AppInfo, minutes: Int?) { viewModelScope.launch { settingsRepo.setAppLimit(app.packageName, minutes) } }
     fun upsertFocusSession(session: FocusSession) { viewModelScope.launch { settingsRepo.upsertFocusSession(session) } }

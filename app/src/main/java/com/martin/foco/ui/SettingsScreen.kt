@@ -90,6 +90,7 @@ fun SettingsScreen(
     vm: LauncherViewModel,
     gate: ReleaseGate,
     onBack: () -> Unit,
+    onOpenYourFocus: () -> Unit,
     startOnFocus: Boolean = false,
 ) {
     val context = LocalContext.current
@@ -97,8 +98,6 @@ fun SettingsScreen(
     val lockPro = !s.pro
     var showUpsell by remember { mutableStateOf(false) }
     val showAppPicker = remember { mutableStateOf(false) }
-    var editorSession by remember { mutableStateOf<FocusSession?>(null) }
-    var editorIsNew by remember { mutableStateOf(false) }
     var page by rememberSaveable { mutableStateOf(if (startOnFocus) SettingsPage.FOCUS else SettingsPage.HUB) }
 
     // Re-check special-access permissions / default-launcher status on resume, so they update
@@ -162,6 +161,7 @@ fun SettingsScreen(
                 },
                 isDefault = isDefault,
                 onOpen = { page = it },
+                onOpenYourFocus = onOpenYourFocus,
                 onSetDefault = { openSystemSettings(context, Settings.ACTION_HOME_SETTINGS) },
                 onBack = onBack,
             )
@@ -170,17 +170,8 @@ fun SettingsScreen(
             SettingsPage.GESTURES -> GesturesPage(state, s, vm, lockPro, onPickQuick = { showAppPicker.value = true }, onBack = back)
             SettingsPage.APPEARANCE -> AppearancePage(s, vm, lockPro, back)
             SettingsPage.FOCUS -> FocusPage(
-                state, s, vm, gate, a11yActive, dndGranted,
-                onEditSession = { editorSession = it; editorIsNew = false },
-                onAddSession = {
-                    editorSession = FocusSession(
-                        id = UUID.randomUUID().toString(),
-                        start = 9 * 60,
-                        end = 18 * 60,
-                        days = setOf(1, 2, 3, 4, 5),
-                    )
-                    editorIsNew = true
-                },
+                s, vm, gate, a11yActive, dndGranted,
+                onOpenYourFocus = onOpenYourFocus,
                 onBack = back,
             )
             SettingsPage.PERMISSIONS -> PermissionsPage(
@@ -189,6 +180,7 @@ fun SettingsScreen(
                 notifAccess = notifAccess,
                 dndGranted = dndGranted,
                 usageGranted = state.usage.hasPermission,
+                limitsActive = s.appLimits.isNotEmpty(),
                 onBack = back,
             )
             SettingsPage.HIDDEN -> HiddenPage(state, s, vm, back)
@@ -233,30 +225,6 @@ fun SettingsScreen(
             },
         )
     }
-
-    editorSession?.let { session ->
-        val label = focusSessionLabel(session)
-        FocusSessionEditorDialog(
-            session = session,
-            isNew = editorIsNew,
-            // Editing a window down to less coverage is a loosening change, so it waits; widening
-            // it (or any edit to a brand-new session) saves straight away. The dialog is dismissed
-            // first either way — the pause is full-screen and can't draw over a Dialog's window.
-            onSave = { updated ->
-                editorSession = null
-                if (!editorIsNew && updated.coversLessThan(session)) {
-                    gate.ask(ReleaseAction.SessionShorten(label)) { vm.upsertFocusSession(updated) }
-                } else {
-                    vm.upsertFocusSession(updated)
-                }
-            },
-            onDelete = {
-                editorSession = null
-                gate.ask(ReleaseAction.SessionDelete(label)) { vm.removeFocusSession(session.id) }
-            },
-            onDismiss = { editorSession = null },
-        )
-    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -271,10 +239,18 @@ private fun SettingsHub(
     focusActive: Boolean,
     isDefault: Boolean,
     onOpen: (SettingsPage) -> Unit,
+    onOpenYourFocus: () -> Unit,
     onSetDefault: () -> Unit,
     onBack: () -> Unit,
 ) {
     PageScaffold(stringResource(R.string.settings_title), onBack) {
+        // The focus hub comes first: it's what Foco is for.
+        HubRow(
+            stringResource(R.string.your_focus_title),
+            stringResource(R.string.settings_hub_your_focus_desc),
+            status = if (focusActive) stringResource(R.string.settings_focus_status_active) else null,
+            onClick = onOpenYourFocus,
+        )
         HubGroupLabel(stringResource(R.string.settings_group_personalization))
         HubRow(
             stringResource(R.string.settings_section_home),
@@ -300,7 +276,6 @@ private fun SettingsHub(
         HubRow(
             stringResource(R.string.settings_section_focus),
             stringResource(R.string.settings_hub_focus_desc),
-            status = if (focusActive) stringResource(R.string.settings_focus_status_active) else null,
         ) { onOpen(SettingsPage.FOCUS) }
 
         HubGroupLabel(stringResource(R.string.settings_group_system))
@@ -657,14 +632,12 @@ private fun AccentSwatch(brush: Brush, selected: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun FocusPage(
-    state: LauncherUiState,
     s: com.martin.foco.data.LauncherSettings,
     vm: LauncherViewModel,
     gate: ReleaseGate,
     a11yActive: Boolean,
     dndGranted: Boolean,
-    onEditSession: (FocusSession) -> Unit,
-    onAddSession: () -> Unit,
+    onOpenYourFocus: () -> Unit,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -676,43 +649,14 @@ private fun FocusPage(
             modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
         )
 
-        // Distracting apps — the foundation the other mechanisms act on. First, so it reads as the base.
-        // While a focus is active, apps can't be removed from here — otherwise unmarking one would be
-        // an escape hatch around the block.
-        val now = java.time.LocalDateTime.now()
-        val focusActive = s.focusActiveAt(
-            System.currentTimeMillis(), now.dayOfWeek.value, now.hour * 60 + now.minute,
-        )
-        val distractingApps = state.allApps.filter { it.packageName in s.distracting }
-        Group(stringResource(R.string.settings_distracting_apps, distractingApps.size)) {
-            if (distractingApps.isEmpty()) {
-                Text(
-                    stringResource(R.string.settings_no_distracting),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 6.dp),
-                )
-            } else {
-                if (focusActive) {
-                    Text(
-                        stringResource(R.string.settings_distracting_locked),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 6.dp),
-                    )
-                }
-                distractingApps.forEach { app ->
-                    ManageRow(
-                        app.originalLabel,
-                        stringResource(R.string.common_remove),
-                        enabled = !focusActive,
-                    ) {
-                        gate.ask(ReleaseAction.Distracting(app.originalLabel)) {
-                            vm.setDistracting(app, false)
-                        }
-                    }
-                }
-            }
+        // Distractions and sessions live in "Your focus"; this page keeps the finer rules.
+        Group {
+            ActionRow(
+                title = stringResource(R.string.your_focus_title),
+                subtitle = stringResource(R.string.settings_hub_your_focus_desc),
+                onClick = onOpenYourFocus,
+            )
+            ToggleRow(stringResource(R.string.settings_focus_show_home), s.showFocusOnHome, vm::setShowFocusOnHome)
         }
 
         // Friction — soft pause when there's no active session. Turning it off or shortening the
@@ -736,49 +680,6 @@ private fun FocusPage(
                 onLower = { target, confirm, cancel ->
                     gate.ask(ReleaseAction.FrictionSeconds(target), onCancel = cancel, onConfirm = confirm)
                 },
-            )
-        }
-
-        // Scheduled sessions — hard block distracting apps during these windows.
-        Group(stringResource(R.string.settings_focus_sessions)) {
-            ToggleRow(stringResource(R.string.settings_focus_show_home), s.showFocusOnHome, vm::setShowFocusOnHome)
-            s.focusSessions.forEach { session ->
-                Row(
-                    Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        focusSessionLabel(session),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickableText { onEditSession(session) },
-                    )
-                    val sessionLabel = focusSessionLabel(session)
-                    Switch(
-                        checked = session.enabled,
-                        onCheckedChange = { on ->
-                            if (on) {
-                                vm.upsertFocusSession(session.copy(enabled = true))
-                            } else {
-                                gate.ask(ReleaseAction.SessionOff(sessionLabel)) {
-                                    vm.upsertFocusSession(session.copy(enabled = false))
-                                }
-                            }
-                        },
-                        colors = minimalSwitchColors(),
-                    )
-                }
-            }
-            Text(
-                stringResource(R.string.settings_focus_add),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .clickableText(onAddSession)
-                    .padding(vertical = 10.dp),
             )
         }
 
@@ -891,6 +792,7 @@ private fun PermissionsPage(
     notifAccess: Boolean,
     dndGranted: Boolean,
     usageGranted: Boolean,
+    limitsActive: Boolean,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -916,6 +818,15 @@ private fun PermissionsPage(
                 granted = dndGranted,
                 onGrant = { openSystemSettings(context, Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS) },
             )
+            // With a daily limit set, usage access stops being optional: without it limits never count.
+            if (limitsActive) {
+                PermissionRow(
+                    title = stringResource(R.string.settings_perm_usage_title),
+                    desc = stringResource(R.string.settings_perm_usage_needed),
+                    granted = usageGranted,
+                    onGrant = { openSystemSettings(context, Settings.ACTION_USAGE_ACCESS_SETTINGS) },
+                )
+            }
         }
         Group(stringResource(R.string.settings_perm_optional)) {
             PermissionRow(
@@ -924,7 +835,7 @@ private fun PermissionsPage(
                 granted = notifAccess,
                 onGrant = { openSystemSettings(context, Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) },
             )
-            PermissionRow(
+            if (!limitsActive) PermissionRow(
                 title = stringResource(R.string.settings_perm_usage_title),
                 desc = stringResource(R.string.settings_perm_usage_desc),
                 granted = usageGranted,
@@ -1009,7 +920,7 @@ private fun DeveloperPage(
 
 /** Standard scrollable page frame: stable status-bar inset, back header, trailing breathing room. */
 @Composable
-private fun PageScaffold(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun PageScaffold(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
@@ -1025,7 +936,7 @@ private fun PageScaffold(title: String, onBack: () -> Unit, content: @Composable
 
 /** A titled card of controls, always visible. The non-collapsing counterpart to [Section]. */
 @Composable
-private fun Group(
+fun Group(
     label: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -1120,7 +1031,7 @@ private val ProPillBorder = Color(0xFF4A4A4E)
  * routes taps to the Full upsell — so a locked control reads uniformly across the whole screen.
  */
 @Composable
-private fun SettingRow(
+fun SettingRow(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
@@ -1162,7 +1073,7 @@ private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
  * thumb and track in near-identical dark grays on the AMOLED theme, which reads as "disabled".
  */
 @Composable
-private fun minimalSwitchColors() = SwitchDefaults.colors(
+fun minimalSwitchColors() = SwitchDefaults.colors(
     checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
     checkedTrackColor = MaterialTheme.colorScheme.primary,
     checkedBorderColor = MaterialTheme.colorScheme.primary,
@@ -1172,7 +1083,7 @@ private fun minimalSwitchColors() = SwitchDefaults.colors(
 )
 
 @Composable
-private fun ActionRow(title: String, subtitle: String, locked: Boolean = false, onClick: () -> Unit) {
+fun ActionRow(title: String, subtitle: String, locked: Boolean = false, onClick: () -> Unit) {
     SettingRow(
         title = title,
         subtitle = subtitle,

@@ -9,7 +9,10 @@ import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -70,6 +73,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
     state: LauncherUiState,
@@ -79,6 +83,7 @@ fun HomeScreen(
     onOpenScreenTime: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenClock: () -> Unit,
+    onOpenYourFocus: () -> Unit = {},
     onQuickLaunch: (() -> Unit)? = null,
     quickLaunchDir: Int = DIR_RIGHT,
     drawerDir: Int = DIR_UP,
@@ -304,7 +309,13 @@ fun HomeScreen(
                     style = MaterialTheme.typography.displayLarge.copy(fontSize = s.clockSize.sp),
                     color = MaterialTheme.colorScheme.onBackground,
                     textAlign = textAlign,
-                    modifier = if (s.clockOpensAlarms) Modifier.clickableText(onOpenClock) else Modifier,
+                    // Long-press on the clock opens "Your focus"; a tap keeps opening alarms if enabled.
+                    modifier = Modifier.combinedClickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { if (s.clockOpensAlarms) onOpenClock() },
+                        onLongClick = onOpenYourFocus,
+                    ),
                 )
             }
             if (s.showDate) {
