@@ -154,7 +154,7 @@ fun SettingsScreen(
         when (page) {
             SettingsPage.HUB -> SettingsHub(
                 lockPro = lockPro,
-                gestures = { GestureDiagram(state) },
+                gesturesDesc = gestureMapLine(state),
                 focusActive = run {
                     val now = java.time.LocalDateTime.now()
                     s.focusActiveAt(System.currentTimeMillis(), now.dayOfWeek.value, now.hour * 60 + now.minute)
@@ -249,7 +249,7 @@ fun SettingsScreen(
 @Composable
 private fun SettingsHub(
     lockPro: Boolean,
-    gestures: @Composable () -> Unit,
+    gesturesDesc: String,
     focusActive: Boolean,
     isDefault: Boolean,
     onOpen: (SettingsPage) -> Unit,
@@ -277,9 +277,8 @@ private fun SettingsHub(
         ) { onOpen(SettingsPage.DRAWER) }
         HubRow(
             stringResource(R.string.settings_section_gestures),
-            stringResource(R.string.settings_hub_gestures_desc),
+            gesturesDesc,
             locked = lockPro,
-            extra = gestures,
         ) { onOpen(SettingsPage.GESTURES) }
         HubRow(
             stringResource(R.string.settings_section_appearance),
@@ -331,7 +330,6 @@ private fun HubRow(
     desc: String,
     locked: Boolean = false,
     status: String? = null,
-    extra: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val lockedTap = LocalLockedTap.current
@@ -363,7 +361,6 @@ private fun HubRow(
                 color = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.padding(top = 2.dp),
             )
-            extra?.invoke()
         }
         Spacer(Modifier.width(12.dp))
         if (status != null) {
@@ -374,22 +371,37 @@ private fun HubRow(
     }
 }
 
+/** The gesture layout as one hub-description line: "‹ widgets · ⌃ apps · quick ›". */
+@Composable
+private fun gestureMapLine(state: LauncherUiState): String {
+    val s = state.settings
+    val quick = state.allApps.firstOrNull { it.packageName == s.quickLaunchPackage }?.originalLabel
+    return "‹ ${gestureNameAt(LauncherSettings.DIR_LEFT, s, quick)}  ·  " +
+        "⌃ ${gestureNameAt(LauncherSettings.DIR_UP, s, quick)}  ·  " +
+        "${gestureNameAt(LauncherSettings.DIR_RIGHT, s, quick)} ›"
+}
+
 /**
- * Mini map of the four home gestures — a cross with what each direction opens. Reads the live
- * layout, so swapping directions below redraws it at once.
+ * Mini map of the four home gestures — a cross with what each direction opens, on the same soft
+ * card as every settings group. Reads the live layout, so swapping directions redraws it at once.
  */
 @Composable
 private fun GestureDiagram(state: LauncherUiState) {
     val s = state.settings
     val quick = state.allApps.firstOrNull { it.packageName == s.quickLaunchPackage }?.originalLabel
-    val style = MaterialTheme.typography.labelMedium
+    val style = MaterialTheme.typography.labelLarge
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     Column(
-        Modifier.fillMaxWidth().padding(top = 10.dp),
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 18.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(horizontal = 20.dp, vertical = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text("⌃ " + gestureNameAt(LauncherSettings.DIR_UP, s, quick), style = style, color = color)
-        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "‹ " + gestureNameAt(LauncherSettings.DIR_LEFT, s, quick),
                 style = style, color = color, textAlign = TextAlign.End, modifier = Modifier.weight(1f),

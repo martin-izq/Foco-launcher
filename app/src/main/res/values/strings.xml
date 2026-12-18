@@ -286,7 +286,6 @@
     <string name="settings_section_permissions">Permissions &amp; access</string>
     <string name="settings_hub_home_desc">Clock, date, sizes, position</string>
     <string name="settings_hub_drawer_desc">Size, search, alphabet scrubber</string>
-    <string name="settings_hub_gestures_desc">Directions for widgets, drawer and quick launch</string>
     <string name="settings_hub_appearance_desc">AMOLED black and accent color</string>
     <string name="settings_hub_permissions_desc">Launcher, accessibility, notifications, DND</string>
     <string name="settings_hub_hidden_desc">Bring hidden apps back to the drawer</string>
