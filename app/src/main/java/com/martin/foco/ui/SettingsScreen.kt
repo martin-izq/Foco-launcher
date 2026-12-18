@@ -381,41 +381,6 @@ private fun gestureMapLine(state: LauncherUiState): String {
         "${gestureNameAt(LauncherSettings.DIR_RIGHT, s, quick)} ›"
 }
 
-/**
- * Mini map of the four home gestures — a cross with what each direction opens, on the same soft
- * card as every settings group. Reads the live layout, so swapping directions redraws it at once.
- */
-@Composable
-private fun GestureDiagram(state: LauncherUiState) {
-    val s = state.settings
-    val quick = state.allApps.firstOrNull { it.packageName == s.quickLaunchPackage }?.originalLabel
-    val style = MaterialTheme.typography.labelLarge
-    val color = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(top = 18.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(horizontal = 20.dp, vertical = 18.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text("⌃ " + gestureNameAt(LauncherSettings.DIR_UP, s, quick), style = style, color = color)
-        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "‹ " + gestureNameAt(LauncherSettings.DIR_LEFT, s, quick),
-                style = style, color = color, textAlign = TextAlign.End, modifier = Modifier.weight(1f),
-            )
-            Text("  ●  ", style = style, color = MaterialTheme.colorScheme.secondary)
-            Text(
-                gestureNameAt(LauncherSettings.DIR_RIGHT, s, quick) + " ›",
-                style = style, color = color, modifier = Modifier.weight(1f),
-            )
-        }
-        Text("⌄ " + stringResource(R.string.gesture_notifs), style = style, color = color)
-    }
-}
-
 /** Uppercase, tracked group label separating hub sections. */
 @Composable
 private fun HubGroupLabel(text: String) {
@@ -567,7 +532,6 @@ private fun GesturesPage(
         stringResource(R.string.settings_dir_up),
     )
     PageScaffold(stringResource(R.string.settings_section_gestures), onBack) {
-        GestureDiagram(state)
         Text(
             stringResource(R.string.settings_gestures_hint),
             style = MaterialTheme.typography.bodyMedium,

@@ -179,7 +179,6 @@
     <string name="gesture_widgets">widgets</string>
     <string name="gesture_apps">apps</string>
     <string name="gesture_quick">quick launch</string>
-    <string name="gesture_notifs">notifications</string>
     <string name="home_focus_active">In focus</string>
     <string name="home_focus_off">Focus</string>
     <string name="home_notif_gesture_disabled">Enable the gesture in Settings › Notifications on swipe</string>

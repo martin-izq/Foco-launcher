@@ -43,7 +43,7 @@ UsageStatsManager  ──► UsageStatsRepository ──┘
 - **`WidgetScreen`** (widgets de terceros vía `AppWidgetHost`) y **`AppDrawer`** (lista alfabética + búsqueda) son *pantallas*; se ubican en la dirección asignada.
 - El **acceso rápido** no es una página: es un gesto en `HomeScreen` (deslizar hacia `quickLaunchDir`) que lanza una app configurable.
 - Las pantallas horizontales (izq/der) van como páginas del `HorizontalPager` externo `[izq?, Home, der?]`; si una pantalla está "arriba", `HomeScreen` se envuelve en un `VerticalPager` anidado `[Home, pantalla]`.
-- `HomeScreen` dibuja dos marcas finas en los bordes y, durante los primeros 7 días o 20 aperturas (`gestureHintSince`/`gestureHintOpens`, `@Transient`, fuera del backup), una línea de ayuda «‹ izq · ⌃ arriba · der ›» que se arma con `gestureNameAt()` sobre la asignación actual. El mismo helper arma la descripción de la fila Gestos del hub (una línea, para no romper la forma de las filas) y el diagrama en cruz, en tarjeta, de la página Gestos.
+- `HomeScreen` dibuja dos marcas finas en los bordes y, durante los primeros 7 días o 20 aperturas (`gestureHintSince`/`gestureHintOpens`, `@Transient`, fuera del backup), una línea de ayuda «‹ izq · ⌃ arriba · der ›» que se arma con `gestureNameAt()` sobre la asignación actual. El mismo helper arma la descripción de la fila Gestos del hub (una línea, para no romper la forma de las filas). El diagrama en cruz de la página Gestos se sacó: no encajaba con el diseño.
 - `HomeScreen` (`quickLaunchDir`) captura el swipe hacia el lado del acceso rápido; ese lado nunca tiene página, así que el pager no lo consume.
 - Ambos pagers usan `beyondViewportPageCount = 1` para mantener vivas las `AppWidgetHostView` (si no, se desanclan y quedan invisibles al volver).
 

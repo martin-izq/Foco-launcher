@@ -178,7 +178,6 @@
     <string name="gesture_widgets">widgets</string>
     <string name="gesture_apps">apps</string>
     <string name="gesture_quick">acceso rápido</string>
-    <string name="gesture_notifs">notificaciones</string>
     <string name="home_focus_active">En foco</string>
     <string name="home_focus_off">Foco</string>
     <string name="home_notif_gesture_disabled">Activá el gesto en Ajustes › Notificaciones al deslizar</string>
