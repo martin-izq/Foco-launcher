@@ -154,7 +154,6 @@ fun SettingsScreen(
         when (page) {
             SettingsPage.HUB -> SettingsHub(
                 lockPro = lockPro,
-                gesturesDesc = gestureMapLine(state),
                 focusActive = run {
                     val now = java.time.LocalDateTime.now()
                     s.focusActiveAt(System.currentTimeMillis(), now.dayOfWeek.value, now.hour * 60 + now.minute)
@@ -249,7 +248,6 @@ fun SettingsScreen(
 @Composable
 private fun SettingsHub(
     lockPro: Boolean,
-    gesturesDesc: String,
     focusActive: Boolean,
     isDefault: Boolean,
     onOpen: (SettingsPage) -> Unit,
@@ -277,7 +275,7 @@ private fun SettingsHub(
         ) { onOpen(SettingsPage.DRAWER) }
         HubRow(
             stringResource(R.string.settings_section_gestures),
-            gesturesDesc,
+            stringResource(R.string.settings_hub_gestures_desc),
             locked = lockPro,
         ) { onOpen(SettingsPage.GESTURES) }
         HubRow(
@@ -369,16 +367,6 @@ private fun HubRow(
         }
         Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.secondary)
     }
-}
-
-/** The gesture layout as one hub-description line: "‹ widgets · ⌃ apps · quick ›". */
-@Composable
-private fun gestureMapLine(state: LauncherUiState): String {
-    val s = state.settings
-    val quick = state.allApps.firstOrNull { it.packageName == s.quickLaunchPackage }?.originalLabel
-    return "‹ ${gestureNameAt(LauncherSettings.DIR_LEFT, s, quick)}  ·  " +
-        "⌃ ${gestureNameAt(LauncherSettings.DIR_UP, s, quick)}  ·  " +
-        "${gestureNameAt(LauncherSettings.DIR_RIGHT, s, quick)} ›"
 }
 
 /** Uppercase, tracked group label separating hub sections. */

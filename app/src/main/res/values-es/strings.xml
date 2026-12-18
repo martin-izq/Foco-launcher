@@ -284,6 +284,7 @@
     <string name="settings_section_permissions">Permisos y accesos</string>
     <string name="settings_hub_home_desc">Reloj, fecha, tamaños, posición</string>
     <string name="settings_hub_drawer_desc">Tamaño, buscador, guía alfabética</string>
+    <string name="settings_hub_gestures_desc">Direcciones de widgets, cajón y acceso rápido</string>
     <string name="settings_hub_appearance_desc">Negro AMOLED y color de acento</string>
     <string name="settings_hub_permissions_desc">Launcher, accesibilidad, notificaciones, No molestar</string>
     <string name="settings_hub_hidden_desc">Volver a mostrar apps del cajón</string>
