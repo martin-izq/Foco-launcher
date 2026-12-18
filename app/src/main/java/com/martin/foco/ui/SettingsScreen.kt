@@ -65,6 +65,7 @@ import com.martin.foco.LauncherUiState
 import com.martin.foco.LauncherViewModel
 import com.martin.foco.R
 import com.martin.foco.data.FocusSession
+import com.martin.foco.data.LauncherSettings
 import com.martin.foco.data.focusActiveAt
 import com.martin.foco.service.NotificationAccessibilityService
 import com.martin.foco.ui.theme.AccentColors
@@ -154,6 +155,7 @@ fun SettingsScreen(
         when (page) {
             SettingsPage.HUB -> SettingsHub(
                 lockPro = lockPro,
+                gestures = { GestureDiagram(state) },
                 focusActive = run {
                     val now = java.time.LocalDateTime.now()
                     s.focusActiveAt(System.currentTimeMillis(), now.dayOfWeek.value, now.hour * 60 + now.minute)
@@ -265,6 +267,7 @@ fun SettingsScreen(
 @Composable
 private fun SettingsHub(
     lockPro: Boolean,
+    gestures: @Composable () -> Unit,
     focusActive: Boolean,
     isDefault: Boolean,
     onOpen: (SettingsPage) -> Unit,
@@ -286,6 +289,7 @@ private fun SettingsHub(
             stringResource(R.string.settings_section_gestures),
             stringResource(R.string.settings_hub_gestures_desc),
             locked = lockPro,
+            extra = gestures,
         ) { onOpen(SettingsPage.GESTURES) }
         HubRow(
             stringResource(R.string.settings_section_appearance),
@@ -345,6 +349,7 @@ private fun HubRow(
     desc: String,
     locked: Boolean = false,
     status: String? = null,
+    extra: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val lockedTap = LocalLockedTap.current
@@ -376,6 +381,7 @@ private fun HubRow(
                 color = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.padding(top = 2.dp),
             )
+            extra?.invoke()
         }
         Spacer(Modifier.width(12.dp))
         if (status != null) {
@@ -383,6 +389,36 @@ private fun HubRow(
             Spacer(Modifier.width(10.dp))
         }
         Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.secondary)
+    }
+}
+
+/**
+ * Mini map of the four home gestures — a cross with what each direction opens. Reads the live
+ * layout, so swapping directions below redraws it at once.
+ */
+@Composable
+private fun GestureDiagram(state: LauncherUiState) {
+    val s = state.settings
+    val quick = state.allApps.firstOrNull { it.packageName == s.quickLaunchPackage }?.originalLabel
+    val style = MaterialTheme.typography.labelMedium
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(
+        Modifier.fillMaxWidth().padding(top = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text("⌃ " + gestureNameAt(LauncherSettings.DIR_UP, s, quick), style = style, color = color)
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "‹ " + gestureNameAt(LauncherSettings.DIR_LEFT, s, quick),
+                style = style, color = color, textAlign = TextAlign.End, modifier = Modifier.weight(1f),
+            )
+            Text("  ●  ", style = style, color = MaterialTheme.colorScheme.secondary)
+            Text(
+                gestureNameAt(LauncherSettings.DIR_RIGHT, s, quick) + " ›",
+                style = style, color = color, modifier = Modifier.weight(1f),
+            )
+        }
+        Text("⌄ " + stringResource(R.string.gesture_notifs), style = style, color = color)
     }
 }
 
@@ -496,6 +532,7 @@ private fun GesturesPage(
         stringResource(R.string.settings_dir_up),
     )
     PageScaffold(stringResource(R.string.settings_section_gestures), onBack) {
+        GestureDiagram(state)
         Text(
             stringResource(R.string.settings_gestures_hint),
             style = MaterialTheme.typography.bodyMedium,

@@ -81,11 +81,21 @@ data class LauncherSettings(
     val onboarded: Boolean = false,
     // Full ("Pro") entitlement. Not part of a backup: it's an entitlement, not a preference.
     @Transient val pro: Boolean = false,
+    // Home gesture help line: shown for the first 7 days or 20 home opens. Device state, not backed up.
+    @Transient val gestureHintSince: Long = 0L,   // epoch ms of the first counted home open (0 = never)
+    @Transient val gestureHintOpens: Int = 0,
 ) {
+    /** True while the home's gesture help line should still show (7 days or 20 opens, first wins). */
+    fun gestureHintActive(nowMs: Long): Boolean =
+        gestureHintOpens < GESTURE_HINT_OPENS &&
+            (gestureHintSince == 0L || nowMs - gestureHintSince < GESTURE_HINT_DAYS * 86_400_000L)
+
     companion object {
         const val DIR_LEFT = 0
         const val DIR_RIGHT = 1
         const val DIR_UP = 2
+        const val GESTURE_HINT_OPENS = 20
+        const val GESTURE_HINT_DAYS = 7
     }
 }
 
@@ -160,6 +170,8 @@ class SettingsRepository(private val context: Context) {
         val SEARCH_BAR_BOTTOM = booleanPreferencesKey("search_bar_bottom")
         val QUICK_LAUNCH_PKG = stringPreferencesKey("quick_launch_pkg")
         val ONBOARDED = booleanPreferencesKey("onboarded")
+        val GESTURE_HINT_SINCE = longPreferencesKey("gesture_hint_since")
+        val GESTURE_HINT_OPENS = intPreferencesKey("gesture_hint_opens")
         val PRO = booleanPreferencesKey("pro_unlocked")   // lives in entitlementStore, not dataStore
     }
 
@@ -239,6 +251,8 @@ class SettingsRepository(private val context: Context) {
             searchBarBottom = p[Keys.SEARCH_BAR_BOTTOM] ?: false,
             quickLaunchPackage = p[Keys.QUICK_LAUNCH_PKG],
             onboarded = p[Keys.ONBOARDED] ?: false,
+            gestureHintSince = p[Keys.GESTURE_HINT_SINCE] ?: 0L,
+            gestureHintOpens = p[Keys.GESTURE_HINT_OPENS] ?: 0,
             pro = ent[Keys.PRO] ?: false,
         )
     }
@@ -399,6 +413,12 @@ class SettingsRepository(private val context: Context) {
     suspend fun setScrubberWidth(v: Int) = context.dataStore.edit { it[Keys.SCRUBBER_WIDTH] = v }
     suspend fun setSearchBarBottom(v: Boolean) = putBool(Keys.SEARCH_BAR_BOTTOM, v)
     suspend fun setOnboarded(v: Boolean) = putBool(Keys.ONBOARDED, v)
+
+    /** Counts one home open toward retiring the gesture help line; stamps the first one. */
+    suspend fun countHomeOpen() = context.dataStore.edit { p ->
+        if ((p[Keys.GESTURE_HINT_SINCE] ?: 0L) == 0L) p[Keys.GESTURE_HINT_SINCE] = System.currentTimeMillis()
+        p[Keys.GESTURE_HINT_OPENS] = (p[Keys.GESTURE_HINT_OPENS] ?: 0) + 1
+    }
     suspend fun setPro(v: Boolean) { context.entitlementStore.edit { it[Keys.PRO] = v } }
     suspend fun setQuickLaunchPackage(pkg: String?) = context.dataStore.edit { p ->
         if (pkg == null) p.remove(Keys.QUICK_LAUNCH_PKG) else p[Keys.QUICK_LAUNCH_PKG] = pkg

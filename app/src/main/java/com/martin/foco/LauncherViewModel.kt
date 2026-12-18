@@ -207,6 +207,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun setSearchBarBottom(v: Boolean) { viewModelScope.launch { settingsRepo.setSearchBarBottom(v) } }
     fun setQuickLaunchPackage(pkg: String?) { viewModelScope.launch { settingsRepo.setQuickLaunchPackage(pkg) } }
     fun setOnboarded(v: Boolean) { viewModelScope.launch { settingsRepo.setOnboarded(v) } }
+    fun countHomeOpen() { viewModelScope.launch { settingsRepo.countHomeOpen() } }
     fun setPro(v: Boolean) { viewModelScope.launch { settingsRepo.setPro(v) } }
     fun launchByPackage(pkg: String) {
         FocusGuard.grantBridge(pkg)

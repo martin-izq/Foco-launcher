@@ -327,6 +327,7 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
                                 focusUntil = focusUntil,
                                 showFocusChip = state.settings.showFocusOnHome,
                                 onFocusTap = { showFocusControl = true },
+                                onHomeShown = vm::countHomeOpen,
                             )
                         }
                         if (upScreen != null) {

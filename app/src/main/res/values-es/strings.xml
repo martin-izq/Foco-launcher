@@ -172,9 +172,14 @@
     <string name="home_battery">Batería %1$d%%</string>
     <string name="home_screentime_summary">Hoy: %1$s  ·  %2$d desbloqueos</string>
     <string name="home_screentime_enable">Activá Screen Time →</string>
-    <string name="home_no_favorites">Sin favoritos todavía.\nAbrí el cajón de apps y mantené presionada una app para agregarla.</string>
-    <string name="home_swipe_hint">deslizá para ver todas</string>
     <string name="home_focus_indicator">En foco · hasta %1$s</string>
+    <string name="home_empty_left">Sin favoritas todavía.\nDeslizá a la izquierda para elegir favoritas.</string>
+    <string name="home_empty_right">Sin favoritas todavía.\nDeslizá a la derecha para elegir favoritas.</string>
+    <string name="home_empty_up">Sin favoritas todavía.\nDeslizá hacia arriba para elegir favoritas.</string>
+    <string name="gesture_widgets">widgets</string>
+    <string name="gesture_apps">apps</string>
+    <string name="gesture_quick">acceso rápido</string>
+    <string name="gesture_notifs">notificaciones</string>
     <string name="home_focus_active">En foco</string>
     <string name="home_focus_off">Foco</string>
     <string name="home_notif_gesture_disabled">Activá el gesto en Ajustes › Notificaciones al deslizar</string>

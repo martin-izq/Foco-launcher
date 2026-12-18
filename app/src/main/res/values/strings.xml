@@ -173,9 +173,14 @@
     <string name="home_battery">Battery %1$d%%</string>
     <string name="home_screentime_summary">Today: %1$s  ·  %2$d unlocks</string>
     <string name="home_screentime_enable">Enable Screen Time →</string>
-    <string name="home_no_favorites">No favorites yet.\nOpen the app drawer and long-press an app to add it.</string>
-    <string name="home_swipe_hint">swipe to see all</string>
     <string name="home_focus_indicator">In focus · until %1$s</string>
+    <string name="home_empty_left">No favorites yet.\nSwipe left to pick your favorites.</string>
+    <string name="home_empty_right">No favorites yet.\nSwipe right to pick your favorites.</string>
+    <string name="home_empty_up">No favorites yet.\nSwipe up to pick your favorites.</string>
+    <string name="gesture_widgets">widgets</string>
+    <string name="gesture_apps">apps</string>
+    <string name="gesture_quick">quick launch</string>
+    <string name="gesture_notifs">notifications</string>
     <string name="home_focus_active">In focus</string>
     <string name="home_focus_off">Focus</string>
     <string name="home_notif_gesture_disabled">Enable the gesture in Settings › Notifications on swipe</string>
