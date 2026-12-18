@@ -170,7 +170,7 @@
     <!-- Inicio -->
     <string name="home_battery">Batería %1$d%%</string>
     <string name="home_screentime_summary">Hoy: %1$s  ·  %2$d desbloqueos</string>
-    <string name="home_screentime_enable">Activá Screen Time →</string>
+    <string name="home_screentime_enable">Activá Tiempo de pantalla →</string>
     <string name="home_focus_indicator">En foco · hasta %1$s</string>
     <string name="app_in_focus_tag">en foco ›</string>
     <string name="home_empty_left">Sin favoritas todavía.\nDeslizá a la izquierda para elegir favoritas.</string>
@@ -219,7 +219,7 @@
     <string name="settings_clock">Reloj</string>
     <string name="settings_date">Fecha</string>
     <string name="settings_battery">Batería</string>
-    <string name="settings_screentime_summary">Resumen de Screen Time</string>
+    <string name="settings_screentime_summary">Resumen de tiempo de pantalla</string>
     <string name="settings_notif_gesture_title">Notificaciones al deslizar hacia abajo</string>
     <string name="settings_notif_enabled">Activado</string>
     <string name="settings_notif_tap_enable">Tocá para activar (accesibilidad)</string>
@@ -321,8 +321,8 @@
     <string name="settings_dp_value">%1$d</string>
     <string name="settings_seconds_value">%1$ds</string>
 
-    <!-- Screen Time -->
-    <string name="screentime_title">Screen Time</string>
+    <!-- Tiempo de pantalla -->
+    <string name="screentime_title">Tiempo de pantalla</string>
     <string name="screentime_permission_rationale">Para ver tu tiempo de uso necesitás darle acceso a las estadísticas de uso.</string>
     <string name="screentime_grant">Conceder acceso</string>
     <string name="screentime_today_unlocks">hoy  ·  %1$d desbloqueos</string>

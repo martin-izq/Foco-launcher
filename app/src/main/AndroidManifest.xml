@@ -7,7 +7,7 @@
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
 
-    <!-- Estadísticas de uso (Screen Time). Permiso especial: se concede a mano en Ajustes -->
+    <!-- Estadísticas de uso (Tiempo de pantalla). Permiso especial: se concede a mano en Ajustes -->
     <uses-permission
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />

@@ -199,14 +199,24 @@ fun SettingsScreen(
     }
 
     if (showAppPicker.value) {
+        var quickQuery by remember { mutableStateOf("") }
+        val quickApps = remember(state.allApps, quickQuery) {
+            state.allApps
+                .filter { quickQuery.isBlank() || it.originalLabel.contains(quickQuery.trim(), ignoreCase = true) }
+                .sortedBy { it.originalLabel.lowercase() }
+        }
         MinimalMenuList(onDismiss = { showAppPicker.value = false }) {
             item {
                 MenuHeader(
                     kicker = stringResource(R.string.settings_quick_kicker),
                     title = stringResource(R.string.settings_quick_choose),
                 )
+                MinimalTextField(
+                    quickQuery, { quickQuery = it }, stringResource(R.string.drawer_search_hint),
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 8.dp),
+                )
             }
-            items(state.allApps.sortedBy { it.originalLabel.lowercase() }) { app ->
+            items(quickApps, key = { it.packageName }) { app ->
                 val selected = app.packageName == s.quickLaunchPackage
                 MenuItem(
                     text = app.originalLabel,

@@ -171,7 +171,7 @@
     <!-- Home -->
     <string name="home_battery">Battery %1$d%%</string>
     <string name="home_screentime_summary">Today: %1$s  ·  %2$d unlocks</string>
-    <string name="home_screentime_enable">Enable Screen Time →</string>
+    <string name="home_screentime_enable">Enable screen time →</string>
     <string name="home_focus_indicator">In focus · until %1$s</string>
     <string name="app_in_focus_tag">in focus ›</string>
     <string name="home_empty_left">No favorites yet.\nSwipe left to pick your favorites.</string>
@@ -220,7 +220,7 @@
     <string name="settings_clock">Clock</string>
     <string name="settings_date">Date</string>
     <string name="settings_battery">Battery</string>
-    <string name="settings_screentime_summary">Screen Time summary</string>
+    <string name="settings_screentime_summary">Screen time summary</string>
     <string name="settings_notif_gesture_title">Notifications on swipe down</string>
     <string name="settings_notif_enabled">Enabled</string>
     <string name="settings_notif_tap_enable">Tap to enable (accessibility)</string>
@@ -323,7 +323,7 @@
     <string name="settings_seconds_value">%1$ds</string>
 
     <!-- Screen Time -->
-    <string name="screentime_title">Screen Time</string>
+    <string name="screentime_title">Screen time</string>
     <string name="screentime_permission_rationale">To see your usage time you need to grant access to usage stats.</string>
     <string name="screentime_grant">Grant access</string>
     <string name="screentime_today_unlocks">today  ·  %1$d unlocks</string>
