@@ -57,7 +57,7 @@ data class LauncherSettings(
     // Home screen customization
     val clockSize: Int = 95,          // clock size in sp
     val dateSize: Int = 22,           // date size in sp
-    val favoritesSize: Int = 36,      // favorites size in sp
+    val favoritesSize: Int = 28,      // favorites size in sp
     val homeAlign: Int = 0,           // 0 = left, 1 = center, 2 = right
     val verticalPos: Int = 2,         // 0 = top, 1 = center, 2 = bottom
     val clockOpensAlarms: Boolean = true,
@@ -235,7 +235,7 @@ class SettingsRepository(private val context: Context) {
             accentColor = p[Keys.ACCENT] ?: 0,
             clockSize = p[Keys.CLOCK_SIZE] ?: 95,
             dateSize = p[Keys.DATE_SIZE] ?: 22,
-            favoritesSize = p[Keys.FAVORITES_SIZE] ?: 36,
+            favoritesSize = p[Keys.FAVORITES_SIZE] ?: 28, // only users who never moved it
             homeAlign = p[Keys.HOME_ALIGN] ?: 0,
             verticalPos = p[Keys.VERTICAL_POS] ?: 2,
             clockOpensAlarms = p[Keys.CLOCK_OPENS_ALARMS] ?: true,

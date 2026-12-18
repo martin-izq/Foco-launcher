@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -161,7 +162,7 @@ private fun WeeklyChart(state: LauncherUiState) {
                 Text(
                     formatDurationShort(day.totalMs),
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.outline,
+                    color = Color(0xFF8A8A90), // the outline grey (#333) didn't read on black
                     maxLines = 1,
                 )
                 Spacer(Modifier.height(4.dp))
