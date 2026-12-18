@@ -41,6 +41,7 @@ fun AppRow(
     textAlign: TextAlign? = null,
     blocked: Boolean = false,
     badge: Int = 0,
+    verticalPaddingDp: Int = 14,
 ) {
     val showBadge = badge > 0 && !blocked
 
@@ -50,7 +51,7 @@ fun AppRow(
             // Blocked (in-focus) apps still receive the tap: onClick routes through onAppClick,
             // which shows the focus-block message instead of launching. Long-press opens options.
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 28.dp, vertical = 14.dp),
+            .padding(horizontal = 28.dp, vertical = verticalPaddingDp.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         when (textAlign) {

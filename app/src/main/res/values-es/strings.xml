@@ -129,8 +129,8 @@
     <string name="settings_enforce_blocks">Bloquear en todo el sistema</string>
     <string name="settings_enforce_blocks_grant">Activá el servicio de accesibilidad</string>
     <string name="settings_enforce_blocks_hint">Necesario para bloquear apps abiertas fuera de Foco</string>
-    <string name="settings_session_idle">Ventana de misma visita</string>
-    <string name="settings_session_idle_hint">Después de pasar la fricción, seguir un link y volver dentro de este tiempo sigue contando como la misma visita — no vuelve a friccionar.</string>
+    <string name="settings_session_idle">No volver a frenar durante</string>
+    <string name="settings_session_idle_hint">Si salís de la app un momento (un link, otra app) y volvés dentro de este tiempo, Foco no te vuelve a frenar.</string>
     <string name="settings_limit_warn">Aviso antes de que termine un límite</string>
     <string name="settings_limit_warn_hint">El límite diario también corta una app que ya estás usando. Esto te avisa un rato antes, para que puedas cerrar lo que estabas haciendo.</string>
     <string name="settings_limit_warn_off">Sin aviso</string>
@@ -226,7 +226,9 @@
     <string name="settings_section_home_custom">Personalización de inicio</string>
     <string name="settings_clock_size">Tamaño del reloj</string>
     <string name="settings_date_size">Tamaño de la fecha</string>
-    <string name="settings_favorites_size">Tamaño de favoritos</string>
+    <string name="settings_favorites_size">Tamaño del texto</string>
+    <string name="settings_favorites_spacing">Espacio entre apps</string>
+    <string name="settings_preview_date">Martes 17 de diciembre</string>
     <string name="settings_alignment">Alineación</string>
     <string name="settings_align_left">Izquierda</string>
     <string name="settings_align_center">Centro</string>
@@ -257,7 +259,7 @@
     <string name="settings_letter_size">Tamaño de la letra</string>
     <string name="settings_search_position">Posición del buscador</string>
     <string name="settings_alphabet_index">Guía alfabética</string>
-    <string name="settings_scrubber_width">Ancho táctil de la guía</string>
+    <string name="settings_scrubber_width">Ancho de la guía</string>
     <string name="settings_section_distractions">Reducir distracciones</string>
     <string name="settings_friction_screen">Pantalla de fricción</string>
     <string name="settings_friction_pause">Pausa antes de abrir</string>
@@ -315,8 +317,8 @@
     <string name="settings_pro_cta">Desbloquear Foco Full</string>
     <string name="settings_set_default_launcher">Establecer como launcher por defecto</string>
     <string name="settings_default_launcher_set">✓ Foco ya es tu launcher por defecto</string>
-    <string name="settings_size_value">%1$dsp</string>
-    <string name="settings_dp_value">%1$ddp</string>
+    <string name="settings_size_value">%1$d</string>
+    <string name="settings_dp_value">%1$d</string>
     <string name="settings_seconds_value">%1$ds</string>
 
     <!-- Screen Time -->

@@ -58,6 +58,7 @@ data class LauncherSettings(
     val clockSize: Int = 95,          // clock size in sp
     val dateSize: Int = 22,           // date size in sp
     val favoritesSize: Int = 28,      // favorites size in sp
+    val favoritesSpacing: Int = 14,   // vertical padding of each favorite row, in dp
     val homeAlign: Int = 0,           // 0 = left, 1 = center, 2 = right
     val verticalPos: Int = 2,         // 0 = top, 1 = center, 2 = bottom
     val clockOpensAlarms: Boolean = true,
@@ -154,6 +155,7 @@ class SettingsRepository(private val context: Context) {
         val CLOCK_SIZE = intPreferencesKey("clock_size")
         val DATE_SIZE = intPreferencesKey("date_size")
         val FAVORITES_SIZE = intPreferencesKey("favorites_size")
+        val FAVORITES_SPACING = intPreferencesKey("favorites_spacing")
         val HOME_ALIGN = intPreferencesKey("home_align")
         val VERTICAL_POS = intPreferencesKey("vertical_pos")
         val CLOCK_OPENS_ALARMS = booleanPreferencesKey("clock_opens_alarms")
@@ -236,6 +238,7 @@ class SettingsRepository(private val context: Context) {
             clockSize = p[Keys.CLOCK_SIZE] ?: 95,
             dateSize = p[Keys.DATE_SIZE] ?: 22,
             favoritesSize = p[Keys.FAVORITES_SIZE] ?: 28, // only users who never moved it
+            favoritesSpacing = p[Keys.FAVORITES_SPACING] ?: 14,
             homeAlign = p[Keys.HOME_ALIGN] ?: 0,
             verticalPos = p[Keys.VERTICAL_POS] ?: 2,
             clockOpensAlarms = p[Keys.CLOCK_OPENS_ALARMS] ?: true,
@@ -364,6 +367,7 @@ class SettingsRepository(private val context: Context) {
         p[Keys.CLOCK_SIZE] = s.clockSize
         p[Keys.DATE_SIZE] = s.dateSize
         p[Keys.FAVORITES_SIZE] = s.favoritesSize
+        p[Keys.FAVORITES_SPACING] = s.favoritesSpacing
         p[Keys.HOME_ALIGN] = s.homeAlign
         p[Keys.VERTICAL_POS] = s.verticalPos
         p[Keys.CLOCK_OPENS_ALARMS] = s.clockOpensAlarms
@@ -393,6 +397,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setClockSize(v: Int) = context.dataStore.edit { it[Keys.CLOCK_SIZE] = v }
     suspend fun setDateSize(v: Int) = context.dataStore.edit { it[Keys.DATE_SIZE] = v }
     suspend fun setFavoritesSize(v: Int) = context.dataStore.edit { it[Keys.FAVORITES_SIZE] = v }
+    suspend fun setFavoritesSpacing(v: Int) = context.dataStore.edit { it[Keys.FAVORITES_SPACING] = v }
     suspend fun setHomeAlign(v: Int) = context.dataStore.edit { it[Keys.HOME_ALIGN] = v }
     suspend fun setVerticalPos(v: Int) = context.dataStore.edit { it[Keys.VERTICAL_POS] = v }
     suspend fun setClockOpensAlarms(v: Boolean) = putBool(Keys.CLOCK_OPENS_ALARMS, v)

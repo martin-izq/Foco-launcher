@@ -165,7 +165,12 @@ fun SettingsScreen(
                 onSetDefault = { openSystemSettings(context, Settings.ACTION_HOME_SETTINGS) },
                 onBack = onBack,
             )
-            SettingsPage.HOME -> HomePage(s, vm, lockPro, notifAccess, back)
+            SettingsPage.HOME -> HomePage(
+                s, vm, lockPro, notifAccess,
+                previewLabels = (state.favoriteApps.ifEmpty { state.visibleApps })
+                    .take(3).map { it.displayLabel(s.renames) },
+                onBack = back,
+            )
             SettingsPage.DRAWER -> DrawerPage(s, vm, lockPro, back)
             SettingsPage.GESTURES -> GesturesPage(state, s, vm, lockPro, onPickQuick = { showAppPicker.value = true }, onBack = back)
             SettingsPage.APPEARANCE -> AppearancePage(s, vm, lockPro, back)
@@ -418,6 +423,7 @@ private fun HomePage(
     vm: LauncherViewModel,
     lockPro: Boolean,
     notifAccess: Boolean,
+    previewLabels: List<String>,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -427,6 +433,7 @@ private fun HomePage(
         stringResource(R.string.settings_align_right),
     )
     PageScaffold(stringResource(R.string.settings_section_home), onBack) {
+        HomePreview(s, previewLabels)
         Group(stringResource(R.string.settings_subgroup_elements)) {
             ToggleRow(stringResource(R.string.settings_clock), s.showClock, vm::setShowClock)
             ToggleRow(stringResource(R.string.settings_date), s.showDate, vm::setShowDate)
@@ -446,6 +453,7 @@ private fun HomePage(
             SizeSlider(stringResource(R.string.settings_clock_size), s.clockSize, 32, 120, vm::setClockSize)
             SizeSlider(stringResource(R.string.settings_date_size), s.dateSize, 10, 32, vm::setDateSize)
             SizeSlider(stringResource(R.string.settings_favorites_size), s.favoritesSize, 12, 36, vm::setFavoritesSize)
+            SizeSlider(stringResource(R.string.settings_favorites_spacing), s.favoritesSpacing, 4, 28, vm::setFavoritesSpacing)
             SegmentedSelector(stringResource(R.string.settings_alignment), alignOptions, s.homeAlign, onSelect = vm::setHomeAlign)
             SegmentedSelector(
                 stringResource(R.string.settings_vertical_position),
@@ -458,6 +466,44 @@ private fun HomePage(
                 onSelect = vm::setVerticalPos,
             )
             ToggleRow(stringResource(R.string.settings_clock_opens_alarms), s.clockOpensAlarms, vm::setClockOpensAlarms)
+        }
+    }
+}
+
+/**
+ * A scaled-down home that follows the sliders live: clock, date and a few favorites with the
+ * current sizes, spacing and alignment. Numbers alone ("28") mean nothing; this shows what they do.
+ */
+@Composable
+private fun HomePreview(s: com.martin.foco.data.LauncherSettings, labels: List<String>) {
+    val k = 0.5f // preview scale
+    val align = when (s.homeAlign) { 1 -> Alignment.CenterHorizontally; 2 -> Alignment.End; else -> Alignment.Start }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 14.dp)
+            .height(220.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.background)
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        horizontalAlignment = align,
+    ) {
+        if (s.showClock) {
+            Text("10:42", style = MaterialTheme.typography.displayLarge.copy(fontSize = (s.clockSize * k).sp), color = MaterialTheme.colorScheme.onBackground)
+        }
+        if (s.showDate) {
+            Text(stringResource(R.string.settings_preview_date), style = MaterialTheme.typography.bodyMedium.copy(fontSize = (s.dateSize * k).sp), color = MaterialTheme.colorScheme.secondary)
+        }
+        Spacer(Modifier.height(8.dp))
+        labels.forEach {
+            Text(
+                it,
+                style = MaterialTheme.typography.bodyLarge.copy(fontSize = (s.favoritesSize * k).sp),
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                modifier = Modifier.padding(vertical = (s.favoritesSpacing * k).dp),
+            )
         }
     }
 }

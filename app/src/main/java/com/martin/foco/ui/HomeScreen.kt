@@ -395,6 +395,7 @@ fun HomeScreen(
                 AppRow(
                     label = app.displayLabel(s.renames),
                     fontSizeSp = s.favoritesSize,
+                    verticalPaddingDp = s.favoritesSpacing,
                     textAlign = textAlign,
                     onClick = { onAppClick(app) },
                     onLongClick = { onAppLongClick(app) },

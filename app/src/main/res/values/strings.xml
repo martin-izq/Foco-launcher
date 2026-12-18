@@ -130,8 +130,8 @@
     <string name="settings_enforce_blocks">Block across the system</string>
     <string name="settings_enforce_blocks_grant">Enable the accessibility service</string>
     <string name="settings_enforce_blocks_hint">Needed to block apps opened from outside Foco</string>
-    <string name="settings_session_idle">Same-visit window</string>
-    <string name="settings_session_idle_hint">After you get past friction, following a link and coming back within this time still counts as the same visit — it won\'t friction again.</string>
+    <string name="settings_session_idle">Don\'t slow me down again for</string>
+    <string name="settings_session_idle_hint">If you step out of the app for a moment (a link, another app) and come back within this time, Foco won\'t pause you again.</string>
     <string name="settings_limit_warn">Heads-up before a limit ends</string>
     <string name="settings_limit_warn_hint">A daily limit also cuts an app you\'re already using. This warns you shortly before, so you can wrap up.</string>
     <string name="settings_limit_warn_off">Off</string>
@@ -227,7 +227,9 @@
     <string name="settings_section_home_custom">Home customization</string>
     <string name="settings_clock_size">Clock size</string>
     <string name="settings_date_size">Date size</string>
-    <string name="settings_favorites_size">Favorites size</string>
+    <string name="settings_favorites_size">Text size</string>
+    <string name="settings_favorites_spacing">Space between apps</string>
+    <string name="settings_preview_date">Tuesday 17 December</string>
     <string name="settings_alignment">Alignment</string>
     <string name="settings_align_left">Left</string>
     <string name="settings_align_center">Center</string>
@@ -258,7 +260,7 @@
     <string name="settings_letter_size">Letter size</string>
     <string name="settings_search_position">Search bar position</string>
     <string name="settings_alphabet_index">Alphabet scrubber</string>
-    <string name="settings_scrubber_width">Scrubber touch width</string>
+    <string name="settings_scrubber_width">Index width</string>
     <string name="settings_section_distractions">Reduce distractions</string>
     <string name="settings_friction_screen">Friction screen</string>
     <string name="settings_friction_pause">Pause before opening</string>
@@ -316,8 +318,8 @@
     <string name="settings_pro_cta">Unlock Foco Full</string>
     <string name="settings_set_default_launcher">Set as default launcher</string>
     <string name="settings_default_launcher_set">✓ Foco is your default launcher</string>
-    <string name="settings_size_value">%1$dsp</string>
-    <string name="settings_dp_value">%1$ddp</string>
+    <string name="settings_size_value">%1$d</string>
+    <string name="settings_dp_value">%1$d</string>
     <string name="settings_seconds_value">%1$ds</string>
 
     <!-- Screen Time -->

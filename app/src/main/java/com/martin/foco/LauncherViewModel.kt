@@ -196,6 +196,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun setClockSize(v: Int) { viewModelScope.launch { settingsRepo.setClockSize(v) } }
     fun setDateSize(v: Int) { viewModelScope.launch { settingsRepo.setDateSize(v) } }
     fun setFavoritesSize(v: Int) { viewModelScope.launch { settingsRepo.setFavoritesSize(v) } }
+    fun setFavoritesSpacing(v: Int) { viewModelScope.launch { settingsRepo.setFavoritesSpacing(v) } }
     fun setHomeAlign(v: Int) { viewModelScope.launch { settingsRepo.setHomeAlign(v) } }
     fun setVerticalPos(v: Int) { viewModelScope.launch { settingsRepo.setVerticalPos(v) } }
     fun setClockOpensAlarms(v: Boolean) { viewModelScope.launch { settingsRepo.setClockOpensAlarms(v) } }
