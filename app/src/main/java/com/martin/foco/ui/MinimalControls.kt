@@ -27,6 +27,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -76,12 +77,14 @@ fun MinimalTextField(
     modifier: Modifier = Modifier,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
+    textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
+    prefix: String? = null,
 ) {
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
         singleLine = true,
-        textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+        textStyle = textStyle.copy(color = MaterialTheme.colorScheme.onSurface),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
@@ -94,10 +97,15 @@ fun MinimalTextField(
                     .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                     .padding(horizontal = 16.dp, vertical = 14.dp),
             ) {
-                if (value.isEmpty()) {
-                    Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.secondary)
+                Row {
+                    if (prefix != null) Text(prefix, style = textStyle, color = MaterialTheme.colorScheme.secondary)
+                    Box {
+                        if (value.isEmpty()) {
+                            Text(placeholder, style = textStyle, color = MaterialTheme.colorScheme.secondary)
+                        }
+                        inner()
+                    }
                 }
-                inner()
             }
         },
     )

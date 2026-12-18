@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -141,7 +140,7 @@ fun ColorPickerDialog(
             // The swatch sits on the dialog surface, so a color too dark or too pale to read as the
             // accent shows that here, before it's applied.
             Box(Modifier.size(44.dp).clip(CircleShape).background(color))
-            OutlinedTextField(
+            MinimalTextField(
                 value = hex,
                 onValueChange = { raw ->
                     hex = raw.filter { it.isDigit() || it in 'a'..'f' || it in 'A'..'F' }
@@ -155,9 +154,8 @@ fun ColorPickerDialog(
                         bri = hsv[2]
                     }
                 },
-                singleLine = true,
-                leadingIcon = { Text("#", color = MaterialTheme.colorScheme.onSurfaceVariant) },
-                label = { Text(stringResource(R.string.color_picker_hex)) },
+                placeholder = stringResource(R.string.color_picker_hex),
+                prefix = "#",
                 textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Characters,

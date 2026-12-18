@@ -29,7 +29,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -311,10 +310,9 @@ private fun SettingsHub(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
             )
         } else {
-            OutlinedButton(
-                onClick = onSetDefault,
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text(stringResource(R.string.settings_set_default_launcher)) }
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                BlockPrimaryAction(stringResource(R.string.settings_set_default_launcher), onClick = onSetDefault)
+            }
         }
     }
 }
@@ -1333,18 +1331,7 @@ private fun ProUpsellSheet(onDismiss: () -> Unit, onUnlock: () -> Unit, price: S
                 Text(price, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
             }
             Spacer(Modifier.height(22.dp))
-            Text(
-                stringResource(R.string.settings_pro_cta),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.surface,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(50))
-                    .background(MaterialTheme.colorScheme.onSurface)
-                    .clickableText(onUnlock)
-                    .padding(vertical = 14.dp),
-            )
+            FilledPill(stringResource(R.string.settings_pro_cta), Modifier.fillMaxWidth(), onClick = onUnlock)
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 BlockQuietAction(stringResource(R.string.block_not_now), onClick = onDismiss)
             }

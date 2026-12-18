@@ -3,8 +3,6 @@ package com.martin.foco.ui
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,13 +26,7 @@ fun RenameDialog(
     MinimalDialog(onDismiss) {
         DialogTitle(stringResource(R.string.rename_title))
         Spacer(Modifier.height(16.dp))
-        OutlinedTextField(
-            value = text,
-            onValueChange = { text = it },
-            singleLine = true,
-            label = { Text(stringResource(R.string.rename_label)) },
-            modifier = Modifier.fillMaxWidth(),
-        )
+        MinimalTextField(text, { text = it }, stringResource(R.string.rename_label), Modifier.fillMaxWidth())
         DialogActions {
             DialogButton(stringResource(R.string.common_cancel), emphasized = false, onClick = onDismiss)
             DialogButton(stringResource(R.string.common_save), onClick = { onConfirm(text); onDismiss() })

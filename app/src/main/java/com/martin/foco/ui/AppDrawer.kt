@@ -25,7 +25,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -335,11 +334,10 @@ private fun SearchField(
     onQueryChange: (String) -> Unit,
     onGo: () -> Unit,
 ) {
-    OutlinedTextField(
+    MinimalTextField(
         value = query,
         onValueChange = onQueryChange,
-        singleLine = true,
-        label = { Text(stringResource(R.string.drawer_search_hint)) },
+        placeholder = stringResource(R.string.drawer_search_hint),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
         keyboardActions = KeyboardActions(onGo = { onGo() }),
         modifier = Modifier
