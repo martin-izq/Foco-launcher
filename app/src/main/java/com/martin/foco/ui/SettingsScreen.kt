@@ -69,7 +69,6 @@ import com.martin.foco.data.focusActiveAt
 import com.martin.foco.service.NotificationAccessibilityService
 import com.martin.foco.ui.theme.AccentColors
 import com.martin.foco.ui.theme.FocusWarm
-import com.martin.foco.ui.theme.OnFocusWarm
 import com.martin.foco.ui.theme.accentColorOf
 import com.martin.foco.ui.theme.accentValueOf
 import com.martin.foco.util.canControlDnd
@@ -154,6 +153,10 @@ fun SettingsScreen(
         when (page) {
             SettingsPage.HUB -> SettingsHub(
                 lockPro = lockPro,
+                focusActive = run {
+                    val now = java.time.LocalDateTime.now()
+                    s.focusActiveAt(System.currentTimeMillis(), now.dayOfWeek.value, now.hour * 60 + now.minute)
+                },
                 isDefault = isDefault,
                 onOpen = { page = it },
                 onSetDefault = { openSystemSettings(context, Settings.ACTION_HOME_SETTINGS) },
@@ -209,7 +212,6 @@ fun SettingsScreen(
                 MenuItem(
                     text = app.originalLabel,
                     trailing = if (selected) "✓" else null,
-                    accent = selected,
                 ) {
                     vm.setQuickLaunchPackage(app.packageName)
                     showAppPicker.value = false
@@ -262,6 +264,7 @@ fun SettingsScreen(
 @Composable
 private fun SettingsHub(
     lockPro: Boolean,
+    focusActive: Boolean,
     isDefault: Boolean,
     onOpen: (SettingsPage) -> Unit,
     onSetDefault: () -> Unit,
@@ -292,7 +295,7 @@ private fun SettingsHub(
         HubRow(
             stringResource(R.string.settings_section_focus),
             stringResource(R.string.settings_hub_focus_desc),
-            accent = true,
+            status = if (focusActive) stringResource(R.string.settings_focus_status_active) else null,
         ) { onOpen(SettingsPage.FOCUS) }
 
         HubGroupLabel(stringResource(R.string.settings_group_system))
@@ -331,13 +334,16 @@ private fun SettingsHub(
     }
 }
 
-/** One hub entry: title (+ optional PRO pill) over a description, with a trailing chevron. */
+/**
+ * One hub entry: title (+ optional Full pill) over a description, with a trailing chevron. [status]
+ * is the focus state ("Active"), drawn in the warm light — the only warm thing allowed in Settings.
+ */
 @Composable
 private fun HubRow(
     title: String,
     desc: String,
     locked: Boolean = false,
-    accent: Boolean = false,
+    status: String? = null,
     onClick: () -> Unit,
 ) {
     val lockedTap = LocalLockedTap.current
@@ -356,7 +362,7 @@ private fun HubRow(
                 Text(
                     title,
                     style = MaterialTheme.typography.bodyLarge,
-                    color = if (accent) FocusWarm else MaterialTheme.colorScheme.onSurface,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 if (locked) {
                     Spacer(Modifier.width(10.dp))
@@ -371,6 +377,10 @@ private fun HubRow(
             )
         }
         Spacer(Modifier.width(12.dp))
+        if (status != null) {
+            Text(status, style = MaterialTheme.typography.labelLarge, color = FocusWarm)
+            Spacer(Modifier.width(10.dp))
+        }
         Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.secondary)
     }
 }
@@ -1046,19 +1056,25 @@ private fun Section(
     }
 }
 
-/** Amber "PRO" chip marking a Full-only control. */
+/**
+ * Neutral "Full" chip marking a Full-only control: outline only, never the warm focus light — amber
+ * means focus, and an upsell isn't one.
+ */
 @Composable
 private fun ProPill() {
+    val shape = RoundedCornerShape(50)
     Text(
         stringResource(R.string.settings_pro_badge),
-        style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.sp),
-        color = OnFocusWarm,
+        style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.5.sp),
+        color = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(FocusWarm)
+            .clip(shape)
+            .border(1.dp, ProPillBorder, shape)
             .padding(horizontal = 8.dp, vertical = 2.dp),
     )
 }
+
+private val ProPillBorder = Color(0xFF4A4A4E)
 
 /**
  * The single row scaffold every setting uses: title (+ optional subtitle) on the left, a trailing
@@ -1292,9 +1308,12 @@ private fun SegmentedSelector(
     }
 }
 
-/** Centered card pitching Foco Full when a locked control is tapped. */
+/**
+ * Centered card pitching Foco Full when a locked control is tapped. [price] is the localized price
+ * from Play Billing; null (no billing yet) leaves the line out.
+ */
 @Composable
-private fun ProUpsellSheet(onDismiss: () -> Unit, onUnlock: () -> Unit) {
+private fun ProUpsellSheet(onDismiss: () -> Unit, onUnlock: () -> Unit, price: String? = null) {
     MinimalMenu(onDismiss) {
         Column(
             Modifier
@@ -1314,19 +1333,26 @@ private fun ProUpsellSheet(onDismiss: () -> Unit, onUnlock: () -> Unit) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (price != null) {
+                Spacer(Modifier.height(14.dp))
+                Text(price, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            }
             Spacer(Modifier.height(22.dp))
             Text(
                 stringResource(R.string.settings_pro_cta),
                 style = MaterialTheme.typography.labelLarge,
-                color = OnFocusWarm,
+                color = MaterialTheme.colorScheme.surface,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(FocusWarm)
+                    .clip(RoundedCornerShape(50))
+                    .background(MaterialTheme.colorScheme.onSurface)
                     .clickableText(onUnlock)
                     .padding(vertical = 14.dp),
             )
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                BlockQuietAction(stringResource(R.string.block_not_now), onClick = onDismiss)
+            }
         }
     }
 }

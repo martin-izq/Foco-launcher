@@ -314,7 +314,8 @@
     <string name="settings_perm_notif_desc">Globos de conteo de notificaciones</string>
     <string name="settings_perm_usage_title">Acceso de uso</string>
     <string name="settings_perm_usage_desc">Tiempo por app y límites</string>
-    <string name="settings_pro_badge">PRO</string>
+    <string name="settings_pro_badge">Full</string>
+    <string name="settings_focus_status_active">Activo</string>
     <string name="settings_pro_title">Foco Full</string>
     <string name="settings_pro_body">Desbloqueá toda la personalización: gestos configurables, cajón de apps a medida, colores de acento, badges de notificaciones, ocultar la barra de estado y copia de seguridad. Las herramientas de foco son siempre gratis.</string>
     <string name="settings_pro_cta">Desbloquear Foco Full</string>

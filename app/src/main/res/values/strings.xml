@@ -315,7 +315,8 @@
     <string name="settings_perm_notif_desc">Notification count badges</string>
     <string name="settings_perm_usage_title">Usage access</string>
     <string name="settings_perm_usage_desc">Screen time per app and limits</string>
-    <string name="settings_pro_badge">PRO</string>
+    <string name="settings_pro_badge">Full</string>
+    <string name="settings_focus_status_active">Active</string>
     <string name="settings_pro_title">Foco Full</string>
     <string name="settings_pro_body">Unlock full customization: configurable gestures, a tailored app drawer, accent colors, notification badges, hiding the status bar, and backup &amp; restore. The focus tools are always free.</string>
     <string name="settings_pro_cta">Unlock Foco Full</string>

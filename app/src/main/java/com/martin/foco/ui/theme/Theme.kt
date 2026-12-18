@@ -79,7 +79,10 @@ private val MinimalTypography = Typography(
     labelMedium = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.Medium, fontSize = 12.sp),
 )
 
-/** Warm "focus light" — the brand's amber, used for the active focus state regardless of accent. */
+/**
+ * Warm "focus light" — the brand's amber. It means focus and nothing else: an active session, the
+ * pauses and the glow. Never use it for selection, upsell or decoration, regardless of accent.
+ */
 val FocusWarm = Color(0xFFD8A24A)
 val OnFocusWarm = Color(0xFF1A1206)
 
@@ -88,7 +91,7 @@ val AccentColors: List<Color?> = listOf(
     null,               // default: monochrome primary
     Color(0xFF3B82F6),  // blue
     Color(0xFF10B981),  // green
-    Color(0xFFF59E0B),  // amber
+    Color(0xFF8FA98B),  // sage (replaced an amber too close to FocusWarm; same index, no migration)
     Color(0xFF8B5CF6),  // violet
     Color(0xFFEF4444),  // red
 )

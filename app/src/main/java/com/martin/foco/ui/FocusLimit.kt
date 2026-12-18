@@ -18,7 +18,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.martin.foco.R
-import com.martin.foco.ui.theme.FocusWarm
 import com.martin.foco.util.formatDuration
 import java.util.Locale
 
@@ -49,7 +48,8 @@ fun TimeLimitDialog(
                     fontSize = 72.sp,
                     fontWeight = FontWeight.Light,
                 ),
-                color = if (off) MaterialTheme.colorScheme.onSurfaceVariant else FocusWarm,
+                // A limit isn't focus, so its number stays neutral: amber is reserved for focus states.
+                color = if (off) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
             )
             Text(
                 stringResource(if (off) R.string.limit_off else R.string.focus_min_label)

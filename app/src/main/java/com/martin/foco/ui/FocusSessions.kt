@@ -32,7 +32,6 @@ import com.martin.foco.R
 import com.martin.foco.data.FocusSession
 import com.martin.foco.data.minuteOfDayLabel
 import com.martin.foco.ui.theme.FocusWarm
-import com.martin.foco.ui.theme.OnFocusWarm
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 import java.util.Locale
@@ -211,11 +210,11 @@ private fun DayChips(days: Set<Int>, onToggle: (Int) -> Unit) {
                 DayOfWeek.of(d).getDisplayName(TextStyle.NARROW, locale),
                 style = MaterialTheme.typography.labelLarge,
                 textAlign = TextAlign.Center,
-                color = if (selected) OnFocusWarm else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(50))
-                    .background(if (selected) FocusWarm else Color.Transparent)
+                    .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
                     .clickableText { onToggle(d) }
                     .padding(vertical = 8.dp),
             )
