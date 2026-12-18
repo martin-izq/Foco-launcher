@@ -29,7 +29,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -65,11 +64,11 @@ import com.martin.foco.LauncherUiState
 import com.martin.foco.LauncherViewModel
 import com.martin.foco.R
 import com.martin.foco.data.FocusSession
+import com.martin.foco.data.LauncherSettings
 import com.martin.foco.data.focusActiveAt
 import com.martin.foco.service.NotificationAccessibilityService
 import com.martin.foco.ui.theme.AccentColors
 import com.martin.foco.ui.theme.FocusWarm
-import com.martin.foco.ui.theme.OnFocusWarm
 import com.martin.foco.ui.theme.accentColorOf
 import com.martin.foco.ui.theme.accentValueOf
 import com.martin.foco.util.canControlDnd
@@ -90,15 +89,15 @@ fun SettingsScreen(
     vm: LauncherViewModel,
     gate: ReleaseGate,
     onBack: () -> Unit,
+    onOpenYourFocus: () -> Unit,
+    startOnFocus: Boolean = false,
 ) {
     val context = LocalContext.current
     val s = state.settings
     val lockPro = !s.pro
     var showUpsell by remember { mutableStateOf(false) }
     val showAppPicker = remember { mutableStateOf(false) }
-    var editorSession by remember { mutableStateOf<FocusSession?>(null) }
-    var editorIsNew by remember { mutableStateOf(false) }
-    var page by rememberSaveable { mutableStateOf(SettingsPage.HUB) }
+    var page by rememberSaveable { mutableStateOf(if (startOnFocus) SettingsPage.FOCUS else SettingsPage.HUB) }
 
     // Re-check special-access permissions / default-launcher status on resume, so they update
     // after returning from system settings.
@@ -147,34 +146,35 @@ fun SettingsScreen(
     }
 
     // Within Settings, back pops a page to the hub; only the hub delegates to the caller's onBack.
-    val back = { page = SettingsPage.HUB }
+    // Focus rules are a subpage of "Your focus": opened from there, back returns there.
+    val back = { if (startOnFocus && page == SettingsPage.FOCUS) onBack() else page = SettingsPage.HUB }
     BackHandler(enabled = page != SettingsPage.HUB) { back() }
 
     CompositionLocalProvider(LocalLockedTap provides { showUpsell = true }) {
         when (page) {
             SettingsPage.HUB -> SettingsHub(
                 lockPro = lockPro,
+                focusActive = run {
+                    val now = java.time.LocalDateTime.now()
+                    s.focusActiveAt(System.currentTimeMillis(), now.dayOfWeek.value, now.hour * 60 + now.minute)
+                },
                 isDefault = isDefault,
                 onOpen = { page = it },
+                onOpenYourFocus = onOpenYourFocus,
                 onSetDefault = { openSystemSettings(context, Settings.ACTION_HOME_SETTINGS) },
                 onBack = onBack,
             )
-            SettingsPage.HOME -> HomePage(s, vm, lockPro, notifAccess, back)
+            SettingsPage.HOME -> HomePage(
+                s, vm, lockPro, notifAccess,
+                previewLabels = (state.favoriteApps.ifEmpty { state.visibleApps })
+                    .take(3).map { it.displayLabel(s.renames) },
+                onBack = back,
+            )
             SettingsPage.DRAWER -> DrawerPage(s, vm, lockPro, back)
             SettingsPage.GESTURES -> GesturesPage(state, s, vm, lockPro, onPickQuick = { showAppPicker.value = true }, onBack = back)
             SettingsPage.APPEARANCE -> AppearancePage(s, vm, lockPro, back)
             SettingsPage.FOCUS -> FocusPage(
-                state, s, vm, gate, a11yActive, dndGranted,
-                onEditSession = { editorSession = it; editorIsNew = false },
-                onAddSession = {
-                    editorSession = FocusSession(
-                        id = UUID.randomUUID().toString(),
-                        start = 9 * 60,
-                        end = 18 * 60,
-                        days = setOf(1, 2, 3, 4, 5),
-                    )
-                    editorIsNew = true
-                },
+                s, vm, gate, a11yActive, dndGranted,
                 onBack = back,
             )
             SettingsPage.PERMISSIONS -> PermissionsPage(
@@ -183,6 +183,7 @@ fun SettingsScreen(
                 notifAccess = notifAccess,
                 dndGranted = dndGranted,
                 usageGranted = state.usage.hasPermission,
+                limitsActive = s.appLimits.isNotEmpty(),
                 onBack = back,
             )
             SettingsPage.HIDDEN -> HiddenPage(state, s, vm, back)
@@ -197,19 +198,28 @@ fun SettingsScreen(
     }
 
     if (showAppPicker.value) {
+        var quickQuery by remember { mutableStateOf("") }
+        val quickApps = remember(state.allApps, quickQuery) {
+            state.allApps
+                .filter { quickQuery.isBlank() || it.originalLabel.contains(quickQuery.trim(), ignoreCase = true) }
+                .sortedBy { it.originalLabel.lowercase() }
+        }
         MinimalMenuList(onDismiss = { showAppPicker.value = false }) {
             item {
                 MenuHeader(
                     kicker = stringResource(R.string.settings_quick_kicker),
                     title = stringResource(R.string.settings_quick_choose),
                 )
+                MinimalTextField(
+                    quickQuery, { quickQuery = it }, stringResource(R.string.drawer_search_hint),
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 8.dp),
+                )
             }
-            items(state.allApps.sortedBy { it.originalLabel.lowercase() }) { app ->
+            items(quickApps, key = { it.packageName }) { app ->
                 val selected = app.packageName == s.quickLaunchPackage
                 MenuItem(
                     text = app.originalLabel,
                     trailing = if (selected) "✓" else null,
-                    accent = selected,
                 ) {
                     vm.setQuickLaunchPackage(app.packageName)
                     showAppPicker.value = false
@@ -228,30 +238,6 @@ fun SettingsScreen(
             },
         )
     }
-
-    editorSession?.let { session ->
-        val label = focusSessionLabel(session)
-        FocusSessionEditorDialog(
-            session = session,
-            isNew = editorIsNew,
-            // Editing a window down to less coverage is a loosening change, so it waits; widening
-            // it (or any edit to a brand-new session) saves straight away. The dialog is dismissed
-            // first either way — the pause is full-screen and can't draw over a Dialog's window.
-            onSave = { updated ->
-                editorSession = null
-                if (!editorIsNew && updated.coversLessThan(session)) {
-                    gate.ask(ReleaseAction.SessionShorten(label)) { vm.upsertFocusSession(updated) }
-                } else {
-                    vm.upsertFocusSession(updated)
-                }
-            },
-            onDelete = {
-                editorSession = null
-                gate.ask(ReleaseAction.SessionDelete(label)) { vm.removeFocusSession(session.id) }
-            },
-            onDismiss = { editorSession = null },
-        )
-    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -262,12 +248,21 @@ fun SettingsScreen(
 @Composable
 private fun SettingsHub(
     lockPro: Boolean,
+    focusActive: Boolean,
     isDefault: Boolean,
     onOpen: (SettingsPage) -> Unit,
+    onOpenYourFocus: () -> Unit,
     onSetDefault: () -> Unit,
     onBack: () -> Unit,
 ) {
     PageScaffold(stringResource(R.string.settings_title), onBack) {
+        // The focus hub comes first: it's what Foco is for.
+        HubRow(
+            stringResource(R.string.your_focus_title),
+            stringResource(R.string.settings_hub_your_focus_desc),
+            status = if (focusActive) stringResource(R.string.settings_focus_status_active) else null,
+            onClick = onOpenYourFocus,
+        )
         HubGroupLabel(stringResource(R.string.settings_group_personalization))
         HubRow(
             stringResource(R.string.settings_section_home),
@@ -287,13 +282,6 @@ private fun SettingsHub(
             stringResource(R.string.settings_section_appearance),
             stringResource(R.string.settings_hub_appearance_desc),
         ) { onOpen(SettingsPage.APPEARANCE) }
-
-        HubGroupLabel(stringResource(R.string.settings_group_focus))
-        HubRow(
-            stringResource(R.string.settings_section_focus),
-            stringResource(R.string.settings_hub_focus_desc),
-            accent = true,
-        ) { onOpen(SettingsPage.FOCUS) }
 
         HubGroupLabel(stringResource(R.string.settings_group_system))
         HubRow(
@@ -323,21 +311,23 @@ private fun SettingsHub(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
             )
         } else {
-            OutlinedButton(
-                onClick = onSetDefault,
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text(stringResource(R.string.settings_set_default_launcher)) }
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                BlockPrimaryAction(stringResource(R.string.settings_set_default_launcher), onClick = onSetDefault)
+            }
         }
     }
 }
 
-/** One hub entry: title (+ optional PRO pill) over a description, with a trailing chevron. */
+/**
+ * One hub entry: title (+ optional Full pill) over a description, with a trailing chevron. [status]
+ * is the focus state ("Active"), drawn in the warm light — the only warm thing allowed in Settings.
+ */
 @Composable
 private fun HubRow(
     title: String,
     desc: String,
     locked: Boolean = false,
-    accent: Boolean = false,
+    status: String? = null,
     onClick: () -> Unit,
 ) {
     val lockedTap = LocalLockedTap.current
@@ -356,7 +346,7 @@ private fun HubRow(
                 Text(
                     title,
                     style = MaterialTheme.typography.bodyLarge,
-                    color = if (accent) FocusWarm else MaterialTheme.colorScheme.onSurface,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 if (locked) {
                     Spacer(Modifier.width(10.dp))
@@ -371,6 +361,10 @@ private fun HubRow(
             )
         }
         Spacer(Modifier.width(12.dp))
+        if (status != null) {
+            Text(status, style = MaterialTheme.typography.labelLarge, color = FocusWarm)
+            Spacer(Modifier.width(10.dp))
+        }
         Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.secondary)
     }
 }
@@ -396,6 +390,7 @@ private fun HomePage(
     vm: LauncherViewModel,
     lockPro: Boolean,
     notifAccess: Boolean,
+    previewLabels: List<String>,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -405,6 +400,7 @@ private fun HomePage(
         stringResource(R.string.settings_align_right),
     )
     PageScaffold(stringResource(R.string.settings_section_home), onBack) {
+        HomePreview(s, previewLabels)
         Group(stringResource(R.string.settings_subgroup_elements)) {
             ToggleRow(stringResource(R.string.settings_clock), s.showClock, vm::setShowClock)
             ToggleRow(stringResource(R.string.settings_date), s.showDate, vm::setShowDate)
@@ -424,6 +420,7 @@ private fun HomePage(
             SizeSlider(stringResource(R.string.settings_clock_size), s.clockSize, 32, 120, vm::setClockSize)
             SizeSlider(stringResource(R.string.settings_date_size), s.dateSize, 10, 32, vm::setDateSize)
             SizeSlider(stringResource(R.string.settings_favorites_size), s.favoritesSize, 12, 36, vm::setFavoritesSize)
+            SizeSlider(stringResource(R.string.settings_favorites_spacing), s.favoritesSpacing, 4, 28, vm::setFavoritesSpacing)
             SegmentedSelector(stringResource(R.string.settings_alignment), alignOptions, s.homeAlign, onSelect = vm::setHomeAlign)
             SegmentedSelector(
                 stringResource(R.string.settings_vertical_position),
@@ -436,6 +433,44 @@ private fun HomePage(
                 onSelect = vm::setVerticalPos,
             )
             ToggleRow(stringResource(R.string.settings_clock_opens_alarms), s.clockOpensAlarms, vm::setClockOpensAlarms)
+        }
+    }
+}
+
+/**
+ * A scaled-down home that follows the sliders live: clock, date and a few favorites with the
+ * current sizes, spacing and alignment. Numbers alone ("28") mean nothing; this shows what they do.
+ */
+@Composable
+private fun HomePreview(s: com.martin.foco.data.LauncherSettings, labels: List<String>) {
+    val k = 0.5f // preview scale
+    val align = when (s.homeAlign) { 1 -> Alignment.CenterHorizontally; 2 -> Alignment.End; else -> Alignment.Start }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 14.dp)
+            .height(220.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.background)
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        horizontalAlignment = align,
+    ) {
+        if (s.showClock) {
+            Text("10:42", style = MaterialTheme.typography.displayLarge.copy(fontSize = (s.clockSize * k).sp), color = MaterialTheme.colorScheme.onBackground)
+        }
+        if (s.showDate) {
+            Text(stringResource(R.string.settings_preview_date), style = MaterialTheme.typography.bodyMedium.copy(fontSize = (s.dateSize * k).sp), color = MaterialTheme.colorScheme.secondary)
+        }
+        Spacer(Modifier.height(8.dp))
+        labels.forEach {
+            Text(
+                it,
+                style = MaterialTheme.typography.bodyLarge.copy(fontSize = (s.favoritesSize * k).sp),
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                modifier = Modifier.padding(vertical = (s.favoritesSpacing * k).dp),
+            )
         }
     }
 }
@@ -609,18 +644,15 @@ private fun AccentSwatch(brush: Brush, selected: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun FocusPage(
-    state: LauncherUiState,
     s: com.martin.foco.data.LauncherSettings,
     vm: LauncherViewModel,
     gate: ReleaseGate,
     a11yActive: Boolean,
     dndGranted: Boolean,
-    onEditSession: (FocusSession) -> Unit,
-    onAddSession: () -> Unit,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
-    PageScaffold(stringResource(R.string.settings_section_focus), onBack) {
+    PageScaffold(stringResource(R.string.your_focus_more_rules), onBack) {
         Text(
             stringResource(R.string.settings_focus_hint),
             style = MaterialTheme.typography.bodyMedium,
@@ -628,43 +660,9 @@ private fun FocusPage(
             modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
         )
 
-        // Distracting apps — the foundation the other mechanisms act on. First, so it reads as the base.
-        // While a focus is active, apps can't be removed from here — otherwise unmarking one would be
-        // an escape hatch around the block.
-        val now = java.time.LocalDateTime.now()
-        val focusActive = s.focusActiveAt(
-            System.currentTimeMillis(), now.dayOfWeek.value, now.hour * 60 + now.minute,
-        )
-        val distractingApps = state.allApps.filter { it.packageName in s.distracting }
-        Group(stringResource(R.string.settings_distracting_apps, distractingApps.size)) {
-            if (distractingApps.isEmpty()) {
-                Text(
-                    stringResource(R.string.settings_no_distracting),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 6.dp),
-                )
-            } else {
-                if (focusActive) {
-                    Text(
-                        stringResource(R.string.settings_distracting_locked),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 6.dp),
-                    )
-                }
-                distractingApps.forEach { app ->
-                    ManageRow(
-                        app.originalLabel,
-                        stringResource(R.string.common_remove),
-                        enabled = !focusActive,
-                    ) {
-                        gate.ask(ReleaseAction.Distracting(app.originalLabel)) {
-                            vm.setDistracting(app, false)
-                        }
-                    }
-                }
-            }
+        // A subpage of "Your focus" (distractions and sessions live there); only the finer rules here.
+        Group {
+            ToggleRow(stringResource(R.string.settings_focus_show_home), s.showFocusOnHome, vm::setShowFocusOnHome)
         }
 
         // Friction — soft pause when there's no active session. Turning it off or shortening the
@@ -688,49 +686,6 @@ private fun FocusPage(
                 onLower = { target, confirm, cancel ->
                     gate.ask(ReleaseAction.FrictionSeconds(target), onCancel = cancel, onConfirm = confirm)
                 },
-            )
-        }
-
-        // Scheduled sessions — hard block distracting apps during these windows.
-        Group(stringResource(R.string.settings_focus_sessions)) {
-            ToggleRow(stringResource(R.string.settings_focus_show_home), s.showFocusOnHome, vm::setShowFocusOnHome)
-            s.focusSessions.forEach { session ->
-                Row(
-                    Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        focusSessionLabel(session),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickableText { onEditSession(session) },
-                    )
-                    val sessionLabel = focusSessionLabel(session)
-                    Switch(
-                        checked = session.enabled,
-                        onCheckedChange = { on ->
-                            if (on) {
-                                vm.upsertFocusSession(session.copy(enabled = true))
-                            } else {
-                                gate.ask(ReleaseAction.SessionOff(sessionLabel)) {
-                                    vm.upsertFocusSession(session.copy(enabled = false))
-                                }
-                            }
-                        },
-                        colors = minimalSwitchColors(),
-                    )
-                }
-            }
-            Text(
-                stringResource(R.string.settings_focus_add),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .clickableText(onAddSession)
-                    .padding(vertical = 10.dp),
             )
         }
 
@@ -843,6 +798,7 @@ private fun PermissionsPage(
     notifAccess: Boolean,
     dndGranted: Boolean,
     usageGranted: Boolean,
+    limitsActive: Boolean,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -868,6 +824,15 @@ private fun PermissionsPage(
                 granted = dndGranted,
                 onGrant = { openSystemSettings(context, Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS) },
             )
+            // With a daily limit set, usage access stops being optional: without it limits never count.
+            if (limitsActive) {
+                PermissionRow(
+                    title = stringResource(R.string.settings_perm_usage_title),
+                    desc = stringResource(R.string.settings_perm_usage_needed),
+                    granted = usageGranted,
+                    onGrant = { openSystemSettings(context, Settings.ACTION_USAGE_ACCESS_SETTINGS) },
+                )
+            }
         }
         Group(stringResource(R.string.settings_perm_optional)) {
             PermissionRow(
@@ -876,7 +841,7 @@ private fun PermissionsPage(
                 granted = notifAccess,
                 onGrant = { openSystemSettings(context, Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) },
             )
-            PermissionRow(
+            if (!limitsActive) PermissionRow(
                 title = stringResource(R.string.settings_perm_usage_title),
                 desc = stringResource(R.string.settings_perm_usage_desc),
                 granted = usageGranted,
@@ -961,7 +926,7 @@ private fun DeveloperPage(
 
 /** Standard scrollable page frame: stable status-bar inset, back header, trailing breathing room. */
 @Composable
-private fun PageScaffold(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun PageScaffold(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
@@ -977,7 +942,7 @@ private fun PageScaffold(title: String, onBack: () -> Unit, content: @Composable
 
 /** A titled card of controls, always visible. The non-collapsing counterpart to [Section]. */
 @Composable
-private fun Group(
+fun Group(
     label: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -1046,19 +1011,25 @@ private fun Section(
     }
 }
 
-/** Amber "PRO" chip marking a Full-only control. */
+/**
+ * Neutral "Full" chip marking a Full-only control: outline only, never the warm focus light — amber
+ * means focus, and an upsell isn't one.
+ */
 @Composable
 private fun ProPill() {
+    val shape = RoundedCornerShape(50)
     Text(
         stringResource(R.string.settings_pro_badge),
-        style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.sp),
-        color = OnFocusWarm,
+        style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.5.sp),
+        color = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(FocusWarm)
+            .clip(shape)
+            .border(1.dp, ProPillBorder, shape)
             .padding(horizontal = 8.dp, vertical = 2.dp),
     )
 }
+
+private val ProPillBorder = Color(0xFF4A4A4E)
 
 /**
  * The single row scaffold every setting uses: title (+ optional subtitle) on the left, a trailing
@@ -1066,7 +1037,7 @@ private fun ProPill() {
  * routes taps to the Full upsell — so a locked control reads uniformly across the whole screen.
  */
 @Composable
-private fun SettingRow(
+fun SettingRow(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
@@ -1108,7 +1079,7 @@ private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
  * thumb and track in near-identical dark grays on the AMOLED theme, which reads as "disabled".
  */
 @Composable
-private fun minimalSwitchColors() = SwitchDefaults.colors(
+fun minimalSwitchColors() = SwitchDefaults.colors(
     checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
     checkedTrackColor = MaterialTheme.colorScheme.primary,
     checkedBorderColor = MaterialTheme.colorScheme.primary,
@@ -1118,7 +1089,7 @@ private fun minimalSwitchColors() = SwitchDefaults.colors(
 )
 
 @Composable
-private fun ActionRow(title: String, subtitle: String, locked: Boolean = false, onClick: () -> Unit) {
+fun ActionRow(title: String, subtitle: String, locked: Boolean = false, onClick: () -> Unit) {
     SettingRow(
         title = title,
         subtitle = subtitle,
@@ -1292,9 +1263,12 @@ private fun SegmentedSelector(
     }
 }
 
-/** Centered card pitching Foco Full when a locked control is tapped. */
+/**
+ * Centered card pitching Foco Full when a locked control is tapped. [price] is the localized price
+ * from Play Billing; null (no billing yet) leaves the line out.
+ */
 @Composable
-private fun ProUpsellSheet(onDismiss: () -> Unit, onUnlock: () -> Unit) {
+private fun ProUpsellSheet(onDismiss: () -> Unit, onUnlock: () -> Unit, price: String? = null) {
     MinimalMenu(onDismiss) {
         Column(
             Modifier
@@ -1314,19 +1288,15 @@ private fun ProUpsellSheet(onDismiss: () -> Unit, onUnlock: () -> Unit) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (price != null) {
+                Spacer(Modifier.height(14.dp))
+                Text(price, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            }
             Spacer(Modifier.height(22.dp))
-            Text(
-                stringResource(R.string.settings_pro_cta),
-                style = MaterialTheme.typography.labelLarge,
-                color = OnFocusWarm,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(FocusWarm)
-                    .clickableText(onUnlock)
-                    .padding(vertical = 14.dp),
-            )
+            FilledPill(stringResource(R.string.settings_pro_cta), Modifier.fillMaxWidth(), onClick = onUnlock)
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                BlockQuietAction(stringResource(R.string.block_not_now), onClick = onDismiss)
+            }
         }
     }
 }

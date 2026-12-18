@@ -20,6 +20,38 @@ fun LauncherSettings.focusActiveAt(nowMs: Long, weekday: Int, minuteOfDay: Int):
 }
 
 /**
+ * The focus running right now, as the pause screens describe it. [endMs] null = indefinite manual
+ * focus; [startMs] null = unknown start (no progress ring). [sessionName] is null for manual focus
+ * and blank for an unnamed session.
+ */
+data class FocusNow(val startMs: Long?, val endMs: Long?, val sessionName: String?) {
+    /** Fraction of the focus still ahead (1 = just started), or null when it can't be drawn. */
+    fun remainingFraction(nowMs: Long): Float? {
+        if (startMs == null || endMs == null || endMs <= startMs) return null
+        return ((endMs - nowMs).toFloat() / (endMs - startMs)).coerceIn(0f, 1f)
+    }
+}
+
+/** Describes the active focus at [now], scheduled first (it has a name and fixed hours), else manual. */
+fun LauncherSettings.focusNow(now: java.time.LocalDateTime): FocusNow? {
+    val nowMs = now.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+    fun todayAt(minute: Int) = now.toLocalDate().atTime(minute / 60, minute % 60)
+        .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+    val session = focusSessions.firstOrNull { it.isActiveAt(now.dayOfWeek.value, now.hour * 60 + now.minute) }
+    if (session != null && nowMs >= focusSkipUntil) {
+        return FocusNow(todayAt(session.start), todayAt(session.end), session.name)
+    }
+    if (nowMs < manualFocusUntil) {
+        return FocusNow(
+            startMs = manualFocusStart.takeIf { it > 0L },
+            endMs = manualFocusUntil.takeIf { it != Long.MAX_VALUE },
+            sessionName = null,
+        )
+    }
+    return null
+}
+
+/**
  * Decides what happens when [pkg] is opened. Priority: active focus session (firm) → daily limit
  * (firm) → friction (soft). The limit branch needs a real [usedTodayMs] (usage permission).
  */

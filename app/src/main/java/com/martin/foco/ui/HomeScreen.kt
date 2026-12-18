@@ -9,9 +9,15 @@ import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -67,6 +73,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
     state: LauncherUiState,
@@ -76,6 +83,7 @@ fun HomeScreen(
     onOpenScreenTime: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenClock: () -> Unit,
+    onOpenYourFocus: () -> Unit = {},
     onQuickLaunch: (() -> Unit)? = null,
     quickLaunchDir: Int = DIR_RIGHT,
     drawerDir: Int = DIR_UP,
@@ -85,23 +93,15 @@ fun HomeScreen(
     focusUntil: String? = null,
     showFocusChip: Boolean = false,
     onFocusTap: () -> Unit = {},
+    onHomeShown: () -> Unit = {},
+    onPickFavorites: () -> Unit = {},
 ) {
     val s = state.settings
-    var hintVisible by remember { mutableStateOf(false) }
+    // The gesture help line lives for the first 7 days or 20 home opens; each open counts until then.
+    val gestureHint = s.gestureHintActive(System.currentTimeMillis())
     LaunchedEffect(isHomeVisible) {
-        if (isHomeVisible) {
-            hintVisible = true
-            delay(3_000)
-            hintVisible = false
-        } else {
-            hintVisible = false
-        }
+        if (isHomeVisible && gestureHint) onHomeShown()
     }
-    val hintAlpha by animateFloatAsState(
-        targetValue = if (hintVisible) 1f else 0f,
-        animationSpec = tween(durationMillis = 500),
-        label = "hintAlpha",
-    )
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -147,6 +147,7 @@ fun HomeScreen(
         else -> TextAlign.Start
     }
 
+    Box(Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -309,7 +310,13 @@ fun HomeScreen(
                     style = MaterialTheme.typography.displayLarge.copy(fontSize = s.clockSize.sp),
                     color = MaterialTheme.colorScheme.onBackground,
                     textAlign = textAlign,
-                    modifier = if (s.clockOpensAlarms) Modifier.clickableText(onOpenClock) else Modifier,
+                    // Long-press on the clock opens "Your focus"; a tap keeps opening alarms if enabled.
+                    modifier = Modifier.combinedClickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { if (s.clockOpensAlarms) onOpenClock() },
+                        onLongClick = onOpenYourFocus,
+                    ),
                 )
             }
             if (s.showDate) {
@@ -365,20 +372,30 @@ fun HomeScreen(
 
         Spacer(Modifier.height(16.dp))
 
-        // Favorites
+        // Favorites. Empty: say where the apps are (per the chosen gesture layout).
         if (state.favoriteApps.isEmpty()) {
             Text(
-                text = stringResource(R.string.home_no_favorites),
+                text = stringResource(
+                    when (drawerDir) {
+                        DIR_LEFT -> R.string.home_empty_left
+                        DIR_RIGHT -> R.string.home_empty_right
+                        else -> R.string.home_empty_up
+                    }
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Start,
                 modifier = Modifier.padding(horizontal = 28.dp, vertical = 8.dp),
             )
+            Box(Modifier.padding(horizontal = 28.dp, vertical = 8.dp)) {
+                BlockPrimaryAction(stringResource(R.string.home_pick_favorites), onClick = onPickFavorites)
+            }
         } else {
             state.favoriteApps.forEach { app ->
                 AppRow(
                     label = app.displayLabel(s.renames),
                     fontSizeSp = s.favoritesSize,
+                    verticalPaddingDp = s.favoritesSpacing,
                     textAlign = textAlign,
                     onClick = { onAppClick(app) },
                     onLongClick = { onAppLongClick(app) },
@@ -393,25 +410,40 @@ fun HomeScreen(
 
         Spacer(Modifier.height(24.dp))
 
-        Box(
-            Modifier.fillMaxWidth().padding(vertical = 8.dp).alpha(hintAlpha),
-            contentAlignment = Alignment.Center,
-        ) {
-            // Arrow points in the finger-swipe direction that opens the drawer: up if the drawer
-            // is "up"; a screen on the left is revealed by swiping right (and vice versa).
-            val swipeArrow = when (drawerDir) {
-                DIR_LEFT -> "›"
-                DIR_RIGHT -> "‹"
-                else -> "⌃"
+        // Help line: what lives on each side, read live from the gesture layout. Retires itself.
+        if (gestureHint) {
+            val quickLabel = state.allApps.firstOrNull { it.packageName == s.quickLaunchPackage }?.originalLabel
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                val style = MaterialTheme.typography.labelLarge
+                Text("‹ " + gestureNameAt(DIR_LEFT, s, quickLabel), style = style, color = HintGrey)
+                Text("⌃ " + gestureNameAt(DIR_UP, s, quickLabel), style = style, color = HintGrey)
+                Text(gestureNameAt(DIR_RIGHT, s, quickLabel) + " ›", style = style, color = HintGrey)
             }
-            Text(
-                "$swipeArrow  ${stringResource(R.string.home_swipe_hint)}",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.secondary,
-            )
         }
         Spacer(Modifier.height(24.dp))
     }
+    // Hairline marks at both edges: there's something on each side, long after the help line is gone.
+    EdgeMark(Modifier.align(Alignment.CenterStart).padding(start = 5.dp))
+    EdgeMark(Modifier.align(Alignment.CenterEnd).padding(end = 5.dp))
+    }
+}
+
+private val HintGrey = Color(0xFF55555A)
+
+@Composable
+private fun EdgeMark(modifier: Modifier) {
+    Box(modifier.size(width = 3.dp, height = 44.dp).clip(RoundedCornerShape(50)).background(Color(0xFF2A2A2E)))
+}
+
+/** What a home gesture direction leads to: widgets, the app list, or the quick-launch app. */
+@Composable
+fun gestureNameAt(dir: Int, s: com.martin.foco.data.LauncherSettings, quickLabel: String?): String = when (dir) {
+    s.widgetsDir -> stringResource(R.string.gesture_widgets)
+    s.drawerDir -> stringResource(R.string.gesture_apps)
+    else -> quickLabel?.lowercase() ?: stringResource(R.string.gesture_quick)
 }
 
 /** Battery percentage from an ACTION_BATTERY_CHANGED intent, or null if it can't be read. */

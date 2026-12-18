@@ -23,6 +23,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -58,6 +63,52 @@ fun MinimalDialog(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> 
             content = content,
         )
     }
+}
+
+/**
+ * Single-line text input in the dialog language: a soft rounded well, no Material outline or
+ * floating label. [placeholder] shows while empty.
+ */
+@Composable
+fun MinimalTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
+    prefix: String? = null,
+) {
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        singleLine = true,
+        textStyle = textStyle.copy(color = MaterialTheme.colorScheme.onSurface),
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
+        modifier = modifier,
+        decorationBox = { inner ->
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+            ) {
+                Row {
+                    if (prefix != null) Text(prefix, style = textStyle, color = MaterialTheme.colorScheme.secondary)
+                    Box {
+                        if (value.isEmpty()) {
+                            Text(placeholder, style = textStyle, color = MaterialTheme.colorScheme.secondary)
+                        }
+                        inner()
+                    }
+                }
+            }
+        },
+    )
 }
 
 /**

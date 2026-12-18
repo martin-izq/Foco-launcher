@@ -1,5 +1,7 @@
 package com.martin.foco.ui
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import kotlinx.coroutines.delay
 import android.app.SearchManager
 import android.content.Intent
 import android.net.Uri
@@ -25,7 +27,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -133,11 +134,17 @@ fun AppDrawer(
         onAppClick(app)
     }
 
-    // While typing, once the search narrows down to a single app, open it automatically
-    // (unless it's blocked by a focus session).
+    // While typing, once the search narrows down to a single app, open it automatically (unless
+    // it's blocked by a focus session) — after marking it for half a second, so it's visible what's
+    // about to open. Typing on restarts the effect, which cancels the pending launch.
+    var aboutToOpen by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(filtered) {
+        aboutToOpen = null
         val only = filtered.singleOrNull()
         if (query.isNotBlank() && only != null && only.packageName !in blockedPackages) {
+            aboutToOpen = only.packageName
+            delay(500)
+            aboutToOpen = null
             launchApp(only)
         }
     }
@@ -249,6 +256,9 @@ fun AppDrawer(
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                 items(filtered, key = { it.packageName }) { app ->
                     AppRow(
+                        modifier = if (app.packageName == aboutToOpen) {
+                            Modifier.background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(14.dp))
+                        } else Modifier,
                         label = app.originalLabel,
                         isFavorite = app.packageName in favorites,
                         fontSizeSp = s.appDrawerSize,
@@ -335,11 +345,10 @@ private fun SearchField(
     onQueryChange: (String) -> Unit,
     onGo: () -> Unit,
 ) {
-    OutlinedTextField(
+    MinimalTextField(
         value = query,
         onValueChange = onQueryChange,
-        singleLine = true,
-        label = { Text(stringResource(R.string.drawer_search_hint)) },
+        placeholder = stringResource(R.string.drawer_search_hint),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
         keyboardActions = KeyboardActions(onGo = { onGo() }),
         modifier = Modifier

@@ -16,12 +16,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -36,6 +36,7 @@ import com.martin.foco.util.formatDurationShort
 fun ScreenTimeScreen(
     state: LauncherUiState,
     onBack: () -> Unit,
+    onOpenYourFocus: () -> Unit,
 ) {
     val context = LocalContext.current
     val usage = state.usage
@@ -56,12 +57,14 @@ fun ScreenTimeScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(16.dp))
-            Button(onClick = {
-                context.startActivity(
-                    Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                )
-            }) { Text(stringResource(R.string.screentime_grant)) }
+            FilledPill(stringResource(R.string.screentime_grant)) {
+                runCatching {
+                    context.startActivity(
+                        Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                }
+            }
             return@Column
         }
 
@@ -85,6 +88,13 @@ fun ScreenTimeScreen(
                     stringResource(R.string.screentime_today_unlocks, usage.unlocksToday),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.secondary,
+                )
+                // From "how much" to "what Foco does about it".
+                Text(
+                    stringResource(R.string.screentime_your_focus),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(top = 12.dp).clickableText(onOpenYourFocus).padding(vertical = 6.dp),
                 )
 
                 Spacer(Modifier.height(24.dp))
@@ -161,7 +171,7 @@ private fun WeeklyChart(state: LauncherUiState) {
                 Text(
                     formatDurationShort(day.totalMs),
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.outline,
+                    color = Color(0xFF8A8A90), // the outline grey (#333) didn't read on black
                     maxLines = 1,
                 )
                 Spacer(Modifier.height(4.dp))

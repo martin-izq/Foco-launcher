@@ -21,10 +21,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import com.martin.foco.ui.DialogActions
+import com.martin.foco.ui.DialogButton
+import com.martin.foco.ui.DialogTitle
+import com.martin.foco.ui.MinimalDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -247,18 +249,16 @@ fun WidgetScreen(
     }
 
     removeTarget?.let { id ->
-        AlertDialog(
-            onDismissRequest = { removeTarget = null },
-            title = { Text(stringResource(R.string.widgets_remove_title)) },
-            confirmButton = {
-                TextButton(onClick = { onRemoveWidget(id); removeTarget = null }) {
-                    Text(stringResource(R.string.common_remove))
+        MinimalDialog(onDismiss = { removeTarget = null }) {
+            DialogTitle(stringResource(R.string.widgets_remove_title))
+            DialogActions {
+                DialogButton(stringResource(R.string.common_cancel), emphasized = false) { removeTarget = null }
+                DialogButton(stringResource(R.string.common_remove), destructive = true) {
+                    onRemoveWidget(id)
+                    removeTarget = null
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { removeTarget = null }) { Text(stringResource(R.string.common_cancel)) }
-            },
-        )
+            }
+        }
     }
 }
 

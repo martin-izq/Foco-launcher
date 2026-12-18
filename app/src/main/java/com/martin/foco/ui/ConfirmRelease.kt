@@ -59,6 +59,9 @@ sealed interface ReleaseAction {
 
     /** Editing a scheduled session down to a smaller window (shorter hours, or fewer days). */
     data class SessionShorten(val label: String) : ReleaseAction
+
+    /** Ending a running focus before its end time ([until] HH:MM). Ending at the end never waits. */
+    data class FocusEnd(val name: String, val until: String) : ReleaseAction
 }
 
 /**
@@ -216,6 +219,13 @@ private fun releaseCopy(action: ReleaseAction): ReleaseCopy = when (action) {
         body = stringResource(R.string.release_session_delete_body),
         keep = stringResource(R.string.release_keep_as_is),
         release = stringResource(R.string.release_session_delete_confirm),
+    )
+    is ReleaseAction.FocusEnd -> ReleaseCopy(
+        kicker = stringResource(R.string.release_focus_kicker),
+        title = action.name,
+        body = stringResource(R.string.release_focus_body, action.until),
+        keep = stringResource(R.string.focus_keep),
+        release = stringResource(R.string.release_focus_confirm),
     )
     is ReleaseAction.SessionShorten -> ReleaseCopy(
         kicker = stringResource(R.string.release_session_kicker),

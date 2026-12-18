@@ -38,6 +38,7 @@ data class LauncherSettings(
     val appLimits: Map<String, Int> = emptyMap(), // package -> daily limit in minutes
     val focusSessions: List<FocusSession> = emptyList(),
     val manualFocusUntil: Long = 0L,   // epoch ms; focus forced ON while now < this (MAX = indefinite)
+    val manualFocusStart: Long = 0L,   // epoch ms the manual focus began (progress ring); transient
     val focusSkipUntil: Long = 0L,      // epoch ms; scheduled sessions suppressed while now < this
     val showFocusOnHome: Boolean = true, // quick focus chip on the home screen
     val dndInFocus: Boolean = true,     // turn on Do Not Disturb during focus
@@ -56,7 +57,8 @@ data class LauncherSettings(
     // Home screen customization
     val clockSize: Int = 95,          // clock size in sp
     val dateSize: Int = 22,           // date size in sp
-    val favoritesSize: Int = 36,      // favorites size in sp
+    val favoritesSize: Int = 28,      // favorites size in sp
+    val favoritesSpacing: Int = 14,   // vertical padding of each favorite row, in dp
     val homeAlign: Int = 0,           // 0 = left, 1 = center, 2 = right
     val verticalPos: Int = 2,         // 0 = top, 1 = center, 2 = bottom
     val clockOpensAlarms: Boolean = true,
@@ -80,11 +82,21 @@ data class LauncherSettings(
     val onboarded: Boolean = false,
     // Full ("Pro") entitlement. Not part of a backup: it's an entitlement, not a preference.
     @Transient val pro: Boolean = false,
+    // Home gesture help line: shown for the first 7 days or 20 home opens. Device state, not backed up.
+    @Transient val gestureHintSince: Long = 0L,   // epoch ms of the first counted home open (0 = never)
+    @Transient val gestureHintOpens: Int = 0,
 ) {
+    /** True while the home's gesture help line should still show (7 days or 20 opens, first wins). */
+    fun gestureHintActive(nowMs: Long): Boolean =
+        gestureHintOpens < GESTURE_HINT_OPENS &&
+            (gestureHintSince == 0L || nowMs - gestureHintSince < GESTURE_HINT_DAYS * 86_400_000L)
+
     companion object {
         const val DIR_LEFT = 0
         const val DIR_RIGHT = 1
         const val DIR_UP = 2
+        const val GESTURE_HINT_OPENS = 20
+        const val GESTURE_HINT_DAYS = 7
     }
 }
 
@@ -124,6 +136,7 @@ class SettingsRepository(private val context: Context) {
         val APP_LIMITS = stringPreferencesKey("app_limits")          // JSON Map<String,Int> (minutes/day)
         val FOCUS_SESSIONS = stringPreferencesKey("focus_sessions")  // JSON List<FocusSession>
         val MANUAL_FOCUS_UNTIL = longPreferencesKey("manual_focus_until")
+        val MANUAL_FOCUS_START = longPreferencesKey("manual_focus_start")
         val FOCUS_SKIP_UNTIL = longPreferencesKey("focus_skip_until")
         val SHOW_FOCUS_HOME = booleanPreferencesKey("show_focus_home")
         val DND_IN_FOCUS = booleanPreferencesKey("dnd_in_focus")
@@ -142,6 +155,7 @@ class SettingsRepository(private val context: Context) {
         val CLOCK_SIZE = intPreferencesKey("clock_size")
         val DATE_SIZE = intPreferencesKey("date_size")
         val FAVORITES_SIZE = intPreferencesKey("favorites_size")
+        val FAVORITES_SPACING = intPreferencesKey("favorites_spacing")
         val HOME_ALIGN = intPreferencesKey("home_align")
         val VERTICAL_POS = intPreferencesKey("vertical_pos")
         val CLOCK_OPENS_ALARMS = booleanPreferencesKey("clock_opens_alarms")
@@ -158,6 +172,8 @@ class SettingsRepository(private val context: Context) {
         val SEARCH_BAR_BOTTOM = booleanPreferencesKey("search_bar_bottom")
         val QUICK_LAUNCH_PKG = stringPreferencesKey("quick_launch_pkg")
         val ONBOARDED = booleanPreferencesKey("onboarded")
+        val GESTURE_HINT_SINCE = longPreferencesKey("gesture_hint_since")
+        val GESTURE_HINT_OPENS = intPreferencesKey("gesture_hint_opens")
         val PRO = booleanPreferencesKey("pro_unlocked")   // lives in entitlementStore, not dataStore
     }
 
@@ -203,6 +219,7 @@ class SettingsRepository(private val context: Context) {
             appLimits = p[Keys.APP_LIMITS]?.let { decodeLimits(it) } ?: emptyMap(),
             focusSessions = p[Keys.FOCUS_SESSIONS]?.let { decodeSessions(it) } ?: emptyList(),
             manualFocusUntil = p[Keys.MANUAL_FOCUS_UNTIL] ?: 0L,
+            manualFocusStart = p[Keys.MANUAL_FOCUS_START] ?: 0L,
             focusSkipUntil = p[Keys.FOCUS_SKIP_UNTIL] ?: 0L,
             showFocusOnHome = p[Keys.SHOW_FOCUS_HOME] ?: true,
             dndInFocus = p[Keys.DND_IN_FOCUS] ?: true,
@@ -220,7 +237,8 @@ class SettingsRepository(private val context: Context) {
             accentColor = p[Keys.ACCENT] ?: 0,
             clockSize = p[Keys.CLOCK_SIZE] ?: 95,
             dateSize = p[Keys.DATE_SIZE] ?: 22,
-            favoritesSize = p[Keys.FAVORITES_SIZE] ?: 36,
+            favoritesSize = p[Keys.FAVORITES_SIZE] ?: 28, // only users who never moved it
+            favoritesSpacing = p[Keys.FAVORITES_SPACING] ?: 14,
             homeAlign = p[Keys.HOME_ALIGN] ?: 0,
             verticalPos = p[Keys.VERTICAL_POS] ?: 2,
             clockOpensAlarms = p[Keys.CLOCK_OPENS_ALARMS] ?: true,
@@ -236,6 +254,8 @@ class SettingsRepository(private val context: Context) {
             searchBarBottom = p[Keys.SEARCH_BAR_BOTTOM] ?: false,
             quickLaunchPackage = p[Keys.QUICK_LAUNCH_PKG],
             onboarded = p[Keys.ONBOARDED] ?: false,
+            gestureHintSince = p[Keys.GESTURE_HINT_SINCE] ?: 0L,
+            gestureHintOpens = p[Keys.GESTURE_HINT_OPENS] ?: 0,
             pro = ent[Keys.PRO] ?: false,
         )
     }
@@ -270,6 +290,17 @@ class SettingsRepository(private val context: Context) {
         p[Keys.DISTRACTING] = set
     }
 
+    /** Marks several apps as distracting at once (multi-select pickers). Only ever adds. */
+    suspend fun addDistracting(pkgs: Collection<String>) = context.dataStore.edit { p ->
+        p[Keys.DISTRACTING] = (p[Keys.DISTRACTING] ?: emptySet()) + pkgs
+    }
+
+    /** Appends apps to the favorites (onboarding), keeping order and skipping ones already there. */
+    suspend fun addFavorites(pkgs: List<String>) = context.dataStore.edit { p ->
+        val list = p[Keys.FAVORITES]?.split("\n")?.filter { it.isNotBlank() } ?: emptyList()
+        p[Keys.FAVORITES] = (list + pkgs.filterNot { it in list }).joinToString("\n")
+    }
+
     suspend fun rename(pkg: String, newName: String) = context.dataStore.edit { p ->
         val map = (p[Keys.RENAMES]?.let { decodeRenames(it) } ?: emptyMap()).toMutableMap()
         if (newName.isBlank()) map.remove(pkg) else map[pkg] = newName.trim()
@@ -296,7 +327,11 @@ class SettingsRepository(private val context: Context) {
         p[Keys.FOCUS_SESSIONS] = Json.encodeToString(list)
     }
 
-    suspend fun setManualFocusUntil(v: Long) = context.dataStore.edit { it[Keys.MANUAL_FOCUS_UNTIL] = v }
+    /** Starts (or, with 0, ends) a manual focus; the start is stamped alongside for the progress ring. */
+    suspend fun setManualFocusUntil(v: Long) = context.dataStore.edit {
+        it[Keys.MANUAL_FOCUS_UNTIL] = v
+        it[Keys.MANUAL_FOCUS_START] = if (v > 0L) System.currentTimeMillis() else 0L
+    }
     suspend fun setFocusSkipUntil(v: Long) = context.dataStore.edit { it[Keys.FOCUS_SKIP_UNTIL] = v }
     suspend fun setShowFocusOnHome(v: Boolean) = putBool(Keys.SHOW_FOCUS_HOME, v)
     suspend fun setDndInFocus(v: Boolean) = putBool(Keys.DND_IN_FOCUS, v)
@@ -332,6 +367,7 @@ class SettingsRepository(private val context: Context) {
         p[Keys.CLOCK_SIZE] = s.clockSize
         p[Keys.DATE_SIZE] = s.dateSize
         p[Keys.FAVORITES_SIZE] = s.favoritesSize
+        p[Keys.FAVORITES_SPACING] = s.favoritesSpacing
         p[Keys.HOME_ALIGN] = s.homeAlign
         p[Keys.VERTICAL_POS] = s.verticalPos
         p[Keys.CLOCK_OPENS_ALARMS] = s.clockOpensAlarms
@@ -361,6 +397,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setClockSize(v: Int) = context.dataStore.edit { it[Keys.CLOCK_SIZE] = v }
     suspend fun setDateSize(v: Int) = context.dataStore.edit { it[Keys.DATE_SIZE] = v }
     suspend fun setFavoritesSize(v: Int) = context.dataStore.edit { it[Keys.FAVORITES_SIZE] = v }
+    suspend fun setFavoritesSpacing(v: Int) = context.dataStore.edit { it[Keys.FAVORITES_SPACING] = v }
     suspend fun setHomeAlign(v: Int) = context.dataStore.edit { it[Keys.HOME_ALIGN] = v }
     suspend fun setVerticalPos(v: Int) = context.dataStore.edit { it[Keys.VERTICAL_POS] = v }
     suspend fun setClockOpensAlarms(v: Boolean) = putBool(Keys.CLOCK_OPENS_ALARMS, v)
@@ -392,6 +429,12 @@ class SettingsRepository(private val context: Context) {
     suspend fun setScrubberWidth(v: Int) = context.dataStore.edit { it[Keys.SCRUBBER_WIDTH] = v }
     suspend fun setSearchBarBottom(v: Boolean) = putBool(Keys.SEARCH_BAR_BOTTOM, v)
     suspend fun setOnboarded(v: Boolean) = putBool(Keys.ONBOARDED, v)
+
+    /** Counts one home open toward retiring the gesture help line; stamps the first one. */
+    suspend fun countHomeOpen() = context.dataStore.edit { p ->
+        if ((p[Keys.GESTURE_HINT_SINCE] ?: 0L) == 0L) p[Keys.GESTURE_HINT_SINCE] = System.currentTimeMillis()
+        p[Keys.GESTURE_HINT_OPENS] = (p[Keys.GESTURE_HINT_OPENS] ?: 0) + 1
+    }
     suspend fun setPro(v: Boolean) { context.entitlementStore.edit { it[Keys.PRO] = v } }
     suspend fun setQuickLaunchPackage(pkg: String?) = context.dataStore.edit { p ->
         if (pkg == null) p.remove(Keys.QUICK_LAUNCH_PKG) else p[Keys.QUICK_LAUNCH_PKG] = pkg

@@ -24,6 +24,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import com.martin.foco.R
+import com.martin.foco.ui.theme.FocusWarm
 
 /** A single text row for an app, with optional favorite star and long-press support. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -38,6 +41,7 @@ fun AppRow(
     textAlign: TextAlign? = null,
     blocked: Boolean = false,
     badge: Int = 0,
+    verticalPaddingDp: Int = 14,
 ) {
     val showBadge = badge > 0 && !blocked
 
@@ -47,12 +51,13 @@ fun AppRow(
             // Blocked (in-focus) apps still receive the tap: onClick routes through onAppClick,
             // which shows the focus-block message instead of launching. Long-press opens options.
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 28.dp, vertical = 14.dp),
+            .padding(horizontal = 28.dp, vertical = verticalPaddingDp.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         when (textAlign) {
             // Right-aligned: indicators on the left so the label stays flush right.
             TextAlign.End -> {
+                if (blocked) { InFocusTag(); Spacer(Modifier.width(8.dp)) }
                 if (isFavorite) { FavStar(blocked); Spacer(Modifier.width(8.dp)) }
                 if (showBadge) { NotifBadge(badge); Spacer(Modifier.width(8.dp)) }
                 Label(label, fontSizeSp, textAlign, blocked)
@@ -79,6 +84,21 @@ fun AppRow(
 private fun Indicators(showBadge: Boolean, badge: Int, isFavorite: Boolean, blocked: Boolean) {
     if (showBadge) { Spacer(Modifier.width(8.dp)); NotifBadge(badge) }
     if (isFavorite) { Spacer(Modifier.width(8.dp)); FavStar(blocked) }
+    if (blocked) { Spacer(Modifier.width(8.dp)); InFocusTag() }
+}
+
+/**
+ * Marks a distracting app paused by the running focus. The grey alone read as "disabled"; the tag
+ * (warm, it's a focus state) and its chevron say it's still tappable — the tap leads to the pause.
+ */
+@Composable
+private fun InFocusTag() {
+    Text(
+        stringResource(R.string.app_in_focus_tag),
+        style = MaterialTheme.typography.labelMedium,
+        color = FocusWarm.copy(alpha = 0.8f),
+        maxLines = 1,
+    )
 }
 
 @Composable

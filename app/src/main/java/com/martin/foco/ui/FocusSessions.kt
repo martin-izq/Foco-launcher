@@ -1,9 +1,15 @@
 package com.martin.foco.ui
 
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,7 +20,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,6 +30,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -29,21 +42,26 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.martin.foco.R
+import com.martin.foco.data.FocusNow
 import com.martin.foco.data.FocusSession
+import com.martin.foco.util.formatDuration
+import kotlinx.coroutines.delay
 import com.martin.foco.data.minuteOfDayLabel
 import com.martin.foco.ui.theme.FocusWarm
-import com.martin.foco.ui.theme.OnFocusWarm
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 import java.util.Locale
 
 /**
  * Firm full-screen block (on the [BlockScreen] scaffold) when trying to open a distracting app
- * during an active focus session. No countdown and no escape hatch — the pause is on purpose.
+ * during an active focus session. No countdown and no escape hatch — the pause is on purpose — but
+ * it says when it ends, and offers a way to look at the rules instead of a dead end.
  */
 @Composable
 fun FocusBlockDialog(
     appLabel: String,
+    focus: FocusNow?,
+    onSeeFocus: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     BlockScreen(
@@ -51,76 +69,225 @@ fun FocusBlockDialog(
         appLabel = appLabel,
         onBack = onDismiss,
     ) {
-        BlockBody(stringResource(R.string.focus_block_body))
-        Spacer(Modifier.weight(1f))
-        BlockPrimaryAction(stringResource(R.string.common_done), onClick = onDismiss)
+        if (focus != null) FocusPauseDetails(focus) else BlockBody(stringResource(R.string.focus_block_body))
+        PauseExits(onSeeFocus = onSeeFocus, onHome = onDismiss)
     }
 }
 
 /**
- * Quick focus control as a full-screen surface on the [BlockScreen] scaffold — same brand language
- * as the friction/limit/focus block screens (breathing warm glow, thin display type, tracked
- * kicker). Depending on state it starts manual focus for a duration, resumes a skipped scheduled
- * session, or exits the current focus. Back dismisses.
+ * The bottom half every firm pause shares: a ghost pill to the focus rules and a quiet way home, so
+ * the screen is never a dead end with nothing under the message.
+ */
+@Composable
+fun ColumnScope.PauseExits(onSeeFocus: () -> Unit, onHome: () -> Unit) {
+    Spacer(Modifier.weight(1f))
+    BlockPrimaryAction(stringResource(R.string.block_see_focus), onClick = onSeeFocus)
+    BlockQuietAction(stringResource(R.string.block_go_home), onClick = onHome)
+}
+
+/**
+ * When the running focus ends: "Focus until HH:MM", a ring with what's left, the session's name and
+ * "until HH:MM today". Re-reads the clock every 30 s so the ring and the remaining time move.
+ */
+@Composable
+fun ColumnScope.FocusPauseDetails(focus: FocusNow) {
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000)
+            nowMs = System.currentTimeMillis()
+        }
+    }
+    val until = focus.endMs?.let { clockLabel(it) }
+    BlockBody(
+        if (until != null) stringResource(R.string.focus_until_title, until)
+        else stringResource(R.string.focus_no_end)
+    )
+    val fraction = focus.remainingFraction(nowMs)
+    Spacer(Modifier.weight(1f))
+    if (fraction != null && focus.endMs != null) {
+        FocusRing(fraction) {
+            Text(
+                formatDuration(focus.endMs - nowMs),
+                style = MaterialTheme.typography.displayLarge.copy(fontSize = 30.sp, fontWeight = FontWeight.Light),
+                color = FocusWarm,
+            )
+            Text(
+                stringResource(R.string.focus_ring_left),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.height(20.dp))
+    }
+    Text(
+        focusName(focus),
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.onBackground,
+    )
+    if (until != null) {
+        Text(
+            stringResource(R.string.focus_until_today, until),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 2.dp),
+        )
+    }
+}
+
+/** Display name of the running focus: the session's own name, a generic one, or "manual focus". */
+@Composable
+fun focusName(focus: FocusNow): String = when {
+    focus.sessionName == null -> stringResource(R.string.focus_manual_name)
+    focus.sessionName.isBlank() -> stringResource(R.string.focus_session_generic)
+    else -> stringResource(R.string.focus_session_named, focus.sessionName)
+}
+
+/** Thin track with the warm arc of what's left of the focus, [fraction] from 12 o'clock. */
+@Composable
+private fun FocusRing(fraction: Float, content: @Composable ColumnScope.() -> Unit) {
+    val track = MaterialTheme.colorScheme.outline
+    Box(
+        Modifier
+            .size(168.dp)
+            .drawBehind {
+                val stroke = 3.dp.toPx()
+                val inset = stroke / 2
+                val arcSize = Size(size.width - stroke, size.height - stroke)
+                drawArc(track, 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(2.dp.toPx()))
+                drawArc(
+                    FocusWarm, -90f, 360f * fraction, false, Offset(inset, inset), arcSize,
+                    style = Stroke(stroke, cap = StrokeCap.Round),
+                )
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, content = content)
+    }
+}
+
+/** HH:mm of an epoch instant in the device's zone. */
+fun clockLabel(epochMs: Long): String =
+    java.time.Instant.ofEpochMilli(epochMs).atZone(java.time.ZoneId.systemDefault()).toLocalTime()
+        .let { "%02d:%02d".format(it.hour, it.minute) }
+
+/**
+ * Quick focus control. Starting is its own positive screen ([FocusStartScreen]); a running focus
+ * sits on the [BlockScreen] scaffold with when it ends. Ending early is the destructive action and
+ * the caller routes it through the release pause; strict mode ([locked]) offers no exit at all.
  */
 @Composable
 fun FocusControlScreen(
     active: Boolean,
     locked: Boolean,
+    focus: FocusNow?,
+    onSeeFocus: () -> Unit,
     allowIndefinite: Boolean,
-    canResume: Boolean,
+    resumeLabel: String?,
     untilLabel: String?,
     onStart: (minutes: Int?) -> Unit,
     onResume: () -> Unit,
     onStop: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    if (!active) {
+        FocusStartScreen(allowIndefinite, resumeLabel, onStart, onResume, onDismiss)
+        return
+    }
     BlockScreen(
         kicker = stringResource(R.string.focus_control_kicker),
-        appLabel = stringResource(if (active) R.string.focus_control_active else R.string.focus_control_start),
+        appLabel = stringResource(R.string.focus_control_active),
         onBack = onDismiss,
     ) {
-        when {
-            // Strict mode: locked until it ends — no exit, just acknowledge and close.
-            active && locked -> {
-                BlockBody(stringResource(R.string.focus_locked_msg, untilLabel ?: ""))
-                Spacer(Modifier.weight(1f))
-                BlockPrimaryAction(stringResource(R.string.common_done), onClick = onDismiss)
-            }
-            // Active focus: exit is the (destructive) prominent action; staying is the quiet one.
-            active -> {
-                if (untilLabel != null) BlockBody(stringResource(R.string.home_focus_indicator, untilLabel))
-                Spacer(Modifier.weight(1f))
-                BlockPrimaryAction(stringResource(R.string.focus_control_exit), destructive = true, onClick = onStop)
-                BlockQuietAction(stringResource(R.string.focus_keep), onClick = onDismiss)
-            }
-            // Inactive: pick a duration (giant warm number + slider) and start.
-            else -> {
-                var mins by remember { mutableIntStateOf(30) }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    mins.toString(),
-                    style = MaterialTheme.typography.displayLarge.copy(
-                        fontSize = 88.sp,
-                        fontWeight = FontWeight.Light,
-                    ),
-                    color = FocusWarm,
-                )
-                Text(
-                    stringResource(R.string.focus_min_label).uppercase(Locale.getDefault()),
-                    style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 3.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(28.dp))
-                Box(Modifier.width(240.dp)) {
-                    MinimalSlider(mins, 5, 120) { mins = it }
-                }
-                Spacer(Modifier.weight(1f))
-                BlockPrimaryAction(stringResource(R.string.focus_start_dur, mins), onClick = { onStart(mins) })
-                if (allowIndefinite) BlockQuietAction(stringResource(R.string.focus_dur_until_off)) { onStart(null) }
-                if (canResume) BlockQuietAction(stringResource(R.string.focus_resume_scheduled), onClick = onResume)
-            }
+        if (focus != null) FocusPauseDetails(focus)
+        else if (untilLabel != null) BlockBody(stringResource(R.string.focus_locked_msg, untilLabel))
+        if (locked) {
+            // Strict mode: locked until it ends — no exit, but it says until when, and where to look.
+            PauseExits(onSeeFocus = onSeeFocus, onHome = onDismiss)
+        } else {
+            Spacer(Modifier.weight(1f))
+            BlockPrimaryAction(stringResource(R.string.focus_keep), onClick = onDismiss)
+            BlockQuietAction(stringResource(R.string.focus_end_early), onClick = onStop)
         }
+    }
+}
+
+/**
+ * Starting a focus, deliberately *not* the block scaffold: this is a choice, not a pause. A calm
+ * page with a steady (not breathing) warm light, the session's name, the minutes and the end time
+ * moving with the slider, and one filled "Start".
+ */
+@Composable
+private fun FocusStartScreen(
+    allowIndefinite: Boolean,
+    resumeLabel: String?,
+    onStart: (minutes: Int?) -> Unit,
+    onResume: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    BackHandler(onBack = onDismiss)
+    var mins by remember { mutableIntStateOf(30) }
+    val until = clockLabel(System.currentTimeMillis() + mins * 60_000L)
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .clickableText {}
+            .drawBehind {
+                drawRect(
+                    Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0f to FocusWarm.copy(alpha = 0.16f),
+                            1f to Color.Transparent,
+                        ),
+                        center = Offset(size.width / 2f, 0f),
+                        radius = size.height * 0.55f,
+                    )
+                )
+            }
+            .systemBarsPadding()
+            .padding(horizontal = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Spacer(Modifier.weight(1f))
+        Text(
+            stringResource(R.string.focus_control_start).uppercase(Locale.getDefault()),
+            style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 3.sp),
+            color = MaterialTheme.colorScheme.secondary,
+        )
+        Spacer(Modifier.height(14.dp))
+        Text(
+            stringResource(R.string.focus_manual_name),
+            style = MaterialTheme.typography.displayLarge.copy(fontSize = 40.sp, fontWeight = FontWeight.Light),
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        Text(
+            stringResource(R.string.focus_start_until, until),
+            style = MaterialTheme.typography.titleMedium,
+            color = FocusWarm,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        Spacer(Modifier.weight(1f))
+        Text(
+            mins.toString(),
+            style = MaterialTheme.typography.displayLarge.copy(fontSize = 88.sp, fontWeight = FontWeight.Light),
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        Text(
+            stringResource(R.string.focus_min_label).uppercase(Locale.getDefault()),
+            style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 3.sp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(28.dp))
+        Box(Modifier.width(240.dp)) {
+            MinimalSlider(mins, 5, 120) { mins = it }
+        }
+        Spacer(Modifier.weight(1f))
+        FilledPill(stringResource(R.string.focus_start_button), Modifier.fillMaxWidth()) { onStart(mins) }
+        if (allowIndefinite) BlockQuietAction(stringResource(R.string.focus_dur_until_off)) { onStart(null) }
+        if (resumeLabel != null) BlockQuietAction(resumeLabel, onClick = onResume)
+        BlockQuietAction(stringResource(R.string.block_not_now), onClick = onDismiss)
+        Spacer(Modifier.height(20.dp))
     }
 }
 
@@ -136,10 +303,13 @@ fun FocusSessionEditorDialog(
     var start by remember { mutableIntStateOf(session.start) }
     var end by remember { mutableIntStateOf(session.end) }
     var days by remember { mutableStateOf(session.days) }
+    var name by remember { mutableStateOf(session.name) }
     val valid = end > start && days.isNotEmpty()
 
     MinimalDialog(onDismiss) {
         DialogTitle(stringResource(R.string.focus_session_edit))
+        Spacer(Modifier.height(16.dp))
+        MinimalTextField(name, { name = it.take(24) }, stringResource(R.string.focus_session_name_label), Modifier.fillMaxWidth())
         Spacer(Modifier.height(18.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             TimeWheel(stringResource(R.string.focus_start), start) { start = it }
@@ -161,19 +331,20 @@ fun FocusSessionEditorDialog(
             DialogButton(
                 stringResource(R.string.common_save),
                 enabled = valid,
-                onClick = { onSave(session.copy(start = start, end = end, days = days)) },
+                onClick = { onSave(session.copy(start = start, end = end, days = days, name = name.trim())) },
             )
         }
     }
 }
 
-/** Formats a session for a settings row, e.g. "09:00–18:00 · M T W". */
+/** Formats a session for a settings row, e.g. "Trabajo · 09:00–18:00 · M T W". */
 fun focusSessionLabel(session: FocusSession): String {
     val locale = Locale.getDefault()
     val days = (1..7)
         .filter { it in session.days }
         .joinToString(" ") { DayOfWeek.of(it).getDisplayName(TextStyle.NARROW, locale) }
-    return "${minuteOfDayLabel(session.start)}–${minuteOfDayLabel(session.end)}  ·  $days"
+    val prefix = if (session.name.isNotBlank()) "${session.name}  ·  " else ""
+    return "$prefix${minuteOfDayLabel(session.start)}–${minuteOfDayLabel(session.end)}  ·  $days"
 }
 
 /** Start/end time as two spin wheels (hour + 5-min steps) under a small label. */
@@ -211,11 +382,11 @@ private fun DayChips(days: Set<Int>, onToggle: (Int) -> Unit) {
                 DayOfWeek.of(d).getDisplayName(TextStyle.NARROW, locale),
                 style = MaterialTheme.typography.labelLarge,
                 textAlign = TextAlign.Center,
-                color = if (selected) OnFocusWarm else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(50))
-                    .background(if (selected) FocusWarm else Color.Transparent)
+                    .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
                     .clickableText { onToggle(d) }
                     .padding(vertical = 8.dp),
             )

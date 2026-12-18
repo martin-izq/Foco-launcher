@@ -125,6 +125,12 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         _goHome.tryEmit(Unit)
     }
 
+    /**
+     * Pending "show the focus rules" request (from a pause's "See your focus", possibly in
+     * [BlockActivity]). A state, not an event, so a cold start can't drop it before the UI collects.
+     */
+    val openFocusRequest = MutableStateFlow(false)
+
     fun hasUsagePermission(): Boolean = usageRepo.hasPermission()
 
     // --- Actions ---
@@ -142,6 +148,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun moveFavorite(app: AppInfo, up: Boolean) { viewModelScope.launch { settingsRepo.moveFavorite(app.packageName, up) } }
     fun setHidden(app: AppInfo, hidden: Boolean) { viewModelScope.launch { settingsRepo.setHidden(app.packageName, hidden) } }
     fun setDistracting(app: AppInfo, v: Boolean) { viewModelScope.launch { settingsRepo.setDistracting(app.packageName, v) } }
+    fun addDistracting(pkgs: Collection<String>) { viewModelScope.launch { settingsRepo.addDistracting(pkgs) } }
+    fun addFavorites(pkgs: List<String>) { viewModelScope.launch { settingsRepo.addFavorites(pkgs) } }
     fun rename(app: AppInfo, newName: String) { viewModelScope.launch { settingsRepo.rename(app.packageName, newName) } }
     fun setAppLimit(app: AppInfo, minutes: Int?) { viewModelScope.launch { settingsRepo.setAppLimit(app.packageName, minutes) } }
     fun upsertFocusSession(session: FocusSession) { viewModelScope.launch { settingsRepo.upsertFocusSession(session) } }
@@ -188,6 +196,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun setClockSize(v: Int) { viewModelScope.launch { settingsRepo.setClockSize(v) } }
     fun setDateSize(v: Int) { viewModelScope.launch { settingsRepo.setDateSize(v) } }
     fun setFavoritesSize(v: Int) { viewModelScope.launch { settingsRepo.setFavoritesSize(v) } }
+    fun setFavoritesSpacing(v: Int) { viewModelScope.launch { settingsRepo.setFavoritesSpacing(v) } }
     fun setHomeAlign(v: Int) { viewModelScope.launch { settingsRepo.setHomeAlign(v) } }
     fun setVerticalPos(v: Int) { viewModelScope.launch { settingsRepo.setVerticalPos(v) } }
     fun setClockOpensAlarms(v: Boolean) { viewModelScope.launch { settingsRepo.setClockOpensAlarms(v) } }
@@ -201,6 +210,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun setSearchBarBottom(v: Boolean) { viewModelScope.launch { settingsRepo.setSearchBarBottom(v) } }
     fun setQuickLaunchPackage(pkg: String?) { viewModelScope.launch { settingsRepo.setQuickLaunchPackage(pkg) } }
     fun setOnboarded(v: Boolean) { viewModelScope.launch { settingsRepo.setOnboarded(v) } }
+    fun countHomeOpen() { viewModelScope.launch { settingsRepo.countHomeOpen() } }
     fun setPro(v: Boolean) { viewModelScope.launch { settingsRepo.setPro(v) } }
     fun launchByPackage(pkg: String) {
         FocusGuard.grantBridge(pkg)

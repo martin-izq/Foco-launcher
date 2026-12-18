@@ -19,7 +19,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.martin.foco.R
 import com.martin.foco.ui.theme.FocusWarm
-import com.martin.foco.util.formatDuration
 import java.util.Locale
 
 /** Upper bound of the daily-limit slider, in minutes (1-minute steps from 0). */
@@ -49,7 +48,8 @@ fun TimeLimitDialog(
                     fontSize = 72.sp,
                     fontWeight = FontWeight.Light,
                 ),
-                color = if (off) MaterialTheme.colorScheme.onSurfaceVariant else FocusWarm,
+                // A limit isn't focus, so its number stays neutral: amber is reserved for focus states.
+                color = if (off) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
             )
             Text(
                 stringResource(if (off) R.string.limit_off else R.string.focus_min_label)
@@ -87,11 +87,11 @@ fun LimitWarningDialog(
     ) {
         BlockBody(stringResource(R.string.limit_warn_body))
         Spacer(Modifier.weight(1f))
-        BlockCountdown(remainingMinutes)
+        // Says "5 min left", not a bare "5": a static lone number reads as a stuck countdown.
         Text(
-            stringResource(R.string.focus_min_label).uppercase(Locale.getDefault()),
-            style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 3.sp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            stringResource(R.string.limit_warn_remaining, remainingMinutes),
+            style = MaterialTheme.typography.displayLarge.copy(fontSize = 48.sp, fontWeight = FontWeight.Light),
+            color = FocusWarm,
         )
         Spacer(Modifier.weight(1f))
         BlockPrimaryAction(stringResource(R.string.limit_warn_leave), onClick = onLeave)
@@ -102,13 +102,14 @@ fun LimitWarningDialog(
 /**
  * Shown full-screen (on the [BlockScreen] scaffold) when opening an app that already hit its daily
  * limit. A firm block: once the limit is reached the app can't be opened again today — no countdown
- * and no escape hatch, only going back.
+ * and no escape hatch. It says when it frees up and how much was used, with a way to the rules.
  */
 @Composable
 fun LimitReachedDialog(
     appLabel: String,
     usedTodayMs: Long,
     limitMinutes: Int,
+    onSeeFocus: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     BlockScreen(
@@ -116,9 +117,8 @@ fun LimitReachedDialog(
         appLabel = appLabel,
         onBack = onDismiss,
     ) {
-        BlockBody(stringResource(R.string.limit_reached_body, formatDuration(usedTodayMs), limitMinutes))
-        BlockBody(stringResource(R.string.limit_reached_hint), topPadding = 18)
-        Spacer(Modifier.weight(1f))
-        BlockPrimaryAction(stringResource(R.string.limit_reached_back), onClick = onDismiss)
+        BlockBody(stringResource(R.string.limit_frees_at))
+        BlockBody(stringResource(R.string.limit_used_of, (usedTodayMs / 60_000).toInt(), limitMinutes), topPadding = 18)
+        PauseExits(onSeeFocus = onSeeFocus, onHome = onDismiss)
     }
 }

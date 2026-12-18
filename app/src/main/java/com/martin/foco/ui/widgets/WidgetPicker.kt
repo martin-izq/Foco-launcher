@@ -20,7 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import com.martin.foco.ui.MinimalTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -62,9 +62,10 @@ private data class WidgetEntry(
 fun WidgetPicker(
     controller: WidgetController,
     onDismiss: () -> Unit,
+    initialQuery: String = "",   // prefilled search, e.g. the app whose widgets were asked for
 ) {
     val context = LocalContext.current
-    var query by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf(initialQuery) }
 
     // Reading every provider's label goes through PackageManager once per widget, which is far
     // too slow for the composition thread: doing it inline froze the screen on open.
@@ -105,11 +106,10 @@ fun WidgetPicker(
             return@Column
         }
 
-        OutlinedTextField(
+        MinimalTextField(
             value = query,
             onValueChange = { query = it },
-            singleLine = true,
-            label = { Text(stringResource(R.string.widget_picker_search_hint)) },
+            placeholder = stringResource(R.string.widget_picker_search_hint),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             modifier = Modifier
                 .fillMaxWidth()

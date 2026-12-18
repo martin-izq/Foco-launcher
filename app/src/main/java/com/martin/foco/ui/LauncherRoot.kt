@@ -27,9 +27,12 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.martin.foco.LauncherViewModel
+import com.martin.foco.R
+import androidx.compose.ui.res.stringResource
 import com.martin.foco.data.AppInfo
 import com.martin.foco.data.BlockDecision
 import com.martin.foco.data.decideBlock
+import com.martin.foco.data.focusNow
 import com.martin.foco.data.minuteOfDayLabel
 import com.martin.foco.data.LauncherSettings.Companion.DIR_LEFT
 import com.martin.foco.service.NotificationService
@@ -43,7 +46,7 @@ import com.martin.foco.ui.widgets.WidgetScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private enum class Overlay { None, ScreenTime, Settings }
+private enum class Overlay { None, ScreenTime, Settings, YourFocus }
 
 /** The two full-screen surfaces that can live on a side gesture. Quick-launch is an action, not a screen. */
 private enum class SideScreen { Widgets, Drawer }
@@ -114,6 +117,12 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
     }
 
     var overlay by remember { mutableStateOf(Overlay.None) }
+    // Settings opened from "Your focus" › more rules land on the focus page.
+    var settingsOnFocus by remember { mutableStateOf(false) }
+    // Where back from "Your focus" returns (home, Settings or Screen time).
+    var yourFocusBack by remember { mutableStateOf(Overlay.None) }
+    var widgetQuery by remember { mutableStateOf("") }
+    var showPickFavorites by remember { mutableStateOf(false) }
     var optionsApp by remember { mutableStateOf<AppInfo?>(null) }
     // Whether the current options menu was opened from the app drawer (hides home-only actions).
     var optionsFromDrawer by remember { mutableStateOf(false) }
@@ -183,18 +192,34 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
     val badgeCounts = if (state.settings.showNotificationBadges) notifCounts else emptyMap()
 
     // Back to home when HOME is pressed
-    LaunchedEffect(Unit) {
-        vm.goHome.collect {
-            overlay = Overlay.None
-            optionsApp = null
-            renameApp = null
-            frictionApp = null
-            limitApp = null
-            overLimitApp = null
-            focusBlockApp = null
-            showFocusControl = false
-            scope.launch { horizontalPagerRef.value.scrollToPage(homeIndexState.value) }
-            scope.launch { verticalPagerRef.value.scrollToPage(0) }
+    fun resetToHome() {
+        overlay = Overlay.None
+        settingsOnFocus = false
+        optionsApp = null
+        renameApp = null
+        frictionApp = null
+        limitApp = null
+        overLimitApp = null
+        focusBlockApp = null
+        showFocusControl = false
+        scope.launch { horizontalPagerRef.value.scrollToPage(homeIndexState.value) }
+        scope.launch { verticalPagerRef.value.scrollToPage(0) }
+    }
+    LaunchedEffect(Unit) { vm.goHome.collect { resetToHome() } }
+    // "See your focus" from any pause: dismiss the pause, open "Your focus" over home.
+    val openFocus: () -> Unit = {
+        resetToHome()
+        overlay = Overlay.YourFocus
+    }
+    val openYourFocusFrom: (Overlay) -> Unit = { from ->
+        yourFocusBack = from
+        overlay = Overlay.YourFocus
+    }
+    val openFocusRequest by vm.openFocusRequest.collectAsState()
+    LaunchedEffect(openFocusRequest) {
+        if (openFocusRequest) {
+            vm.openFocusRequest.value = false
+            openFocus()
         }
     }
 
@@ -267,15 +292,40 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
             .background(MaterialTheme.colorScheme.background)
     ) {
         if (settingsLoaded && !state.settings.onboarded) {
-            OnboardingScreen(vm = vm, onFinish = { vm.setOnboarded(true) })
+            OnboardingScreen(state = state, vm = vm, onFinish = { vm.setOnboarded(true) })
         } else {
         when (overlay) {
-            Overlay.ScreenTime -> ScreenTimeScreen(state = state, onBack = { overlay = Overlay.None })
+            Overlay.ScreenTime -> ScreenTimeScreen(
+                state = state,
+                onBack = { overlay = Overlay.None },
+                onOpenYourFocus = { openYourFocusFrom(Overlay.ScreenTime) },
+            )
+            Overlay.YourFocus -> {
+                androidx.activity.compose.BackHandler { overlay = yourFocusBack; yourFocusBack = Overlay.None }
+                YourFocusScreen(
+                    state = state,
+                    vm = vm,
+                    gate = releaseGate,
+                    onBack = { overlay = yourFocusBack; yourFocusBack = Overlay.None },
+                    onAppOptions = { optionsApp = it; optionsFromDrawer = true },
+                    onFocusControl = { showFocusControl = true },
+                    onMoreRules = {
+                        settingsOnFocus = true
+                        overlay = Overlay.Settings
+                    },
+                )
+            }
             Overlay.Settings -> SettingsScreen(
                 state = state,
                 vm = vm,
                 gate = releaseGate,
-                onBack = { overlay = Overlay.None },
+                // Opened as "Your focus" › rules: back returns to "Your focus", not home.
+                onBack = {
+                    overlay = if (settingsOnFocus) Overlay.YourFocus else Overlay.None
+                    settingsOnFocus = false
+                },
+                onOpenYourFocus = { settingsOnFocus = false; openYourFocusFrom(Overlay.Settings) },
+                startOnFocus = settingsOnFocus,
             )
             // Keep adjacent pages composed so hosted AppWidgetHostViews are not detached/re-attached
             // every time we return (re-attaching left them collapsed and invisible until a resize).
@@ -301,6 +351,7 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
                                 onOpenScreenTime = { overlay = Overlay.ScreenTime },
                                 onOpenSettings = { overlay = Overlay.Settings },
                                 onOpenClock = { vm.openAlarms() },
+                                onOpenYourFocus = { openYourFocusFrom(Overlay.None) },
                                 onQuickLaunch = onQuickLaunch,
                                 quickLaunchDir = quickDir,
                                 drawerDir = drawerDir,
@@ -310,6 +361,8 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
                                 focusUntil = focusUntil,
                                 showFocusChip = state.settings.showFocusOnHome,
                                 onFocusTap = { showFocusControl = true },
+                                onHomeShown = vm::countHomeOpen,
+                                onPickFavorites = { showPickFavorites = true },
                             )
                         }
                         if (upScreen != null) {
@@ -331,7 +384,11 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
         // Full-screen widget picker (hoisted here so it overlays the pager instead of bleeding
         // across pages when rendered inside a page).
         if (showWidgetPicker && widgetController != null) {
-            WidgetPicker(controller = widgetController, onDismiss = { showWidgetPicker = false })
+            WidgetPicker(
+                controller = widgetController,
+                onDismiss = { showWidgetPicker = false; widgetQuery = "" },
+                initialQuery = widgetQuery,
+            )
         }
 
         // Long-press app menu
@@ -339,7 +396,9 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
             AppOptionsSheet(
                 app = app,
                 settings = state.settings,
+                usedTodayMs = state.usage.perAppToday[app.packageName] ?: 0L,
                 onDismiss = { optionsApp = null },
+                onAddWidget = { widgetQuery = app.originalLabel; showWidgetPicker = true },
                 onToggleFavorite = { vm.toggleFavorite(app) },
                 onRename = { renameApp = app; optionsApp = null },
                 onHide = { vm.setHidden(app, true) },
@@ -361,6 +420,18 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
                 onMoveUp = { vm.moveFavorite(app, up = true) },
                 onMoveDown = { vm.moveFavorite(app, up = false) },
                 showHomeOptions = !optionsFromDrawer,
+            )
+        }
+
+        // Empty home → "Pick favorites" (up to six, same list as onboarding)
+        if (showPickFavorites) {
+            AppChecklistDialog(
+                title = stringResource(R.string.home_pick_favorites),
+                apps = rankForDistraction(state.visibleApps, state),
+                confirmText = { n -> stringResource(R.string.your_focus_add_n, n) },
+                onConfirm = { vm.addFavorites(it) },
+                onDismiss = { showPickFavorites = false },
+                max = 6,
             )
         }
 
@@ -413,6 +484,7 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
                 appLabel = app.displayLabel(state.settings.renames),
                 usedTodayMs = state.usage.perAppToday[app.packageName] ?: 0L,
                 limitMinutes = state.settings.appLimits[app.packageName] ?: 0,
+                onSeeFocus = openFocus,
                 onDismiss = { overLimitApp = null },
             )
         }
@@ -421,17 +493,27 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
         focusBlockApp?.let { app ->
             FocusBlockDialog(
                 appLabel = app.displayLabel(state.settings.renames),
+                focus = state.settings.focusNow(nowTick),
+                onSeeFocus = openFocus,
                 onDismiss = { focusBlockApp = null },
             )
         }
 
         // Quick focus control (start manual focus / resume / exit current focus)
         if (showFocusControl) {
+            val focusNameText = state.settings.focusNow(nowTick)?.let { focusName(it) }
+                ?: stringResource(R.string.focus_manual_name)
             FocusControlScreen(
                 active = focusActiveNow,
                 locked = focusLocked,
+                focus = state.settings.focusNow(nowTick),
+                onSeeFocus = openFocus,
                 allowIndefinite = !state.settings.strictFocus,
-                canResume = sessionSkipped,
+                resumeLabel = if (sessionSkipped && sessionNow != null) stringResource(
+                    R.string.focus_resume_named,
+                    sessionNow.name.ifBlank { stringResource(R.string.focus_session_generic) },
+                    minuteOfDayLabel(sessionNow.end),
+                ) else null,
                 untilLabel = focusUntil,
                 onStart = { mins ->
                     val until = if (mins == null) Long.MAX_VALUE
@@ -444,14 +526,21 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
                     showFocusControl = false
                 },
                 onStop = {
-                    vm.setManualFocusUntil(0L)
-                    if (scheduledActive && sessionNow != null) {
-                        val end = sessionNow.end
-                        val endEpoch = java.time.LocalDate.now().atTime(end / 60, end % 60)
-                            .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-                        vm.setFocusSkipUntil(endEpoch)
+                    val stop = {
+                        vm.setManualFocusUntil(0L)
+                        if (scheduledActive && sessionNow != null) {
+                            val end = sessionNow.end
+                            val endEpoch = java.time.LocalDate.now().atTime(end / 60, end % 60)
+                                .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+                            vm.setFocusSkipUntil(endEpoch)
+                        }
                     }
                     showFocusControl = false
+                    // Ending before the end time loosens the lock, so it waits like any other
+                    // release. An open-ended manual focus has no time to end "early": it stops now.
+                    if (focusUntil != null) {
+                        releaseGate.ask(ReleaseAction.FocusEnd(focusNameText, focusUntil)) { stop() }
+                    } else stop()
                 },
                 onDismiss = { showFocusControl = false },
             )
