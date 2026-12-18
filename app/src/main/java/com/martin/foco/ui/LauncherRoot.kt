@@ -27,6 +27,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.martin.foco.LauncherViewModel
+import com.martin.foco.R
+import androidx.compose.ui.res.stringResource
 import com.martin.foco.data.AppInfo
 import com.martin.foco.data.BlockDecision
 import com.martin.foco.data.decideBlock
@@ -120,6 +122,7 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
     // Where back from "Your focus" returns (home, Settings or Screen time).
     var yourFocusBack by remember { mutableStateOf(Overlay.None) }
     var widgetQuery by remember { mutableStateOf("") }
+    var showPickFavorites by remember { mutableStateOf(false) }
     var optionsApp by remember { mutableStateOf<AppInfo?>(null) }
     // Whether the current options menu was opened from the app drawer (hides home-only actions).
     var optionsFromDrawer by remember { mutableStateOf(false) }
@@ -289,7 +292,7 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
             .background(MaterialTheme.colorScheme.background)
     ) {
         if (settingsLoaded && !state.settings.onboarded) {
-            OnboardingScreen(vm = vm, onFinish = { vm.setOnboarded(true) })
+            OnboardingScreen(state = state, vm = vm, onFinish = { vm.setOnboarded(true) })
         } else {
         when (overlay) {
             Overlay.ScreenTime -> ScreenTimeScreen(
@@ -356,6 +359,7 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
                                 showFocusChip = state.settings.showFocusOnHome,
                                 onFocusTap = { showFocusControl = true },
                                 onHomeShown = vm::countHomeOpen,
+                                onPickFavorites = { showPickFavorites = true },
                             )
                         }
                         if (upScreen != null) {
@@ -413,6 +417,18 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
                 onMoveUp = { vm.moveFavorite(app, up = true) },
                 onMoveDown = { vm.moveFavorite(app, up = false) },
                 showHomeOptions = !optionsFromDrawer,
+            )
+        }
+
+        // Empty home → "Pick favorites" (up to six, same list as onboarding)
+        if (showPickFavorites) {
+            AppChecklistDialog(
+                title = stringResource(R.string.home_pick_favorites),
+                apps = rankForDistraction(state.visibleApps, state),
+                confirmText = { n -> stringResource(R.string.your_focus_add_n, n) },
+                onConfirm = { vm.addFavorites(it) },
+                onDismiss = { showPickFavorites = false },
+                max = 6,
             )
         }
 

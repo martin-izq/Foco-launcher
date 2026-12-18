@@ -94,6 +94,7 @@ fun HomeScreen(
     showFocusChip: Boolean = false,
     onFocusTap: () -> Unit = {},
     onHomeShown: () -> Unit = {},
+    onPickFavorites: () -> Unit = {},
 ) {
     val s = state.settings
     // The gesture help line lives for the first 7 days or 20 home opens; each open counts until then.
@@ -386,6 +387,9 @@ fun HomeScreen(
                 textAlign = TextAlign.Start,
                 modifier = Modifier.padding(horizontal = 28.dp, vertical = 8.dp),
             )
+            Box(Modifier.padding(horizontal = 28.dp, vertical = 8.dp)) {
+                BlockPrimaryAction(stringResource(R.string.home_pick_favorites), onClick = onPickFavorites)
+            }
         } else {
             state.favoriteApps.forEach { app ->
                 AppRow(

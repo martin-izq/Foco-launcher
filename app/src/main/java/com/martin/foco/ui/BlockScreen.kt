@@ -181,6 +181,25 @@ fun BlockPrimaryAction(text: String, onClick: () -> Unit, destructive: Boolean =
     )
 }
 
+/**
+ * The main forward action outside the pauses (next, unlock, save): a filled neutral pill. Never warm
+ * — amber means focus. [BlockPrimaryAction] is its outlined ("ghost") sibling.
+ */
+@Composable
+fun FilledPill(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.background,
+        textAlign = TextAlign.Center,
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.onBackground.copy(alpha = if (enabled) 1f else 0.35f))
+            .then(if (enabled) Modifier.clickableText(onClick) else Modifier)
+            .padding(horizontal = 36.dp, vertical = 14.dp),
+    )
+}
+
 /** The escape hatch — quiet on purpose; disabled (dimmed) until the countdown ends. */
 @Composable
 fun BlockQuietAction(text: String, enabled: Boolean = true, onClick: () -> Unit) {

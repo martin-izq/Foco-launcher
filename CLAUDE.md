@@ -54,7 +54,7 @@ Sobre el pager se superponen 3 overlays controlados por flags locales en `Launch
 
 El menú de cada app (`AppOptionsSheet`) va en tres grupos con etiqueta: Foco (Distracción con switch, Límite diario), Inicio (Favorita, mover, Agregar widget → `WidgetPicker` con la búsqueda precargada) y App (renombrar, ocultar, info, desinstalar). El encabezado muestra el uso de hoy si es distracción o tiene límite.
 
-En el primer arranque, `LauncherRoot` muestra `OnboardingScreen` en vez del pager mientras `settings.onboarded` sea false (wizard: bienvenida → poner como launcher por defecto → permisos opcionales → tips). Se gatea con `vm.settingsLoaded` (StateFlow que pasa a true tras la primera lectura de DataStore) para no mostrar un flash del onboarding antes de que carguen los settings reales.
+En el primer arranque, `LauncherRoot` muestra `OnboardingScreen` en vez del pager mientras `settings.onboarded` sea false (4 pasos que configuran: qué es Foco → hasta 6 favoritas → distracciones → permisos con una línea de para qué, incluido ponerlo como inicio; «Siguiente», puntos y «Saltar» en cada paso. Las listas usan `rankForDistraction`: por uso si hay permiso, si no por nombre con redes arriba. Los gestos no se explican ahí: los enseña el inicio. Si se saltea todo, el inicio vacío ofrece «Elegir favoritas»). Se gatea con `vm.settingsLoaded` (StateFlow que pasa a true tras la primera lectura de DataStore) para no mostrar un flash del onboarding antes de que carguen los settings reales.
 
 ### Internacionalización (i18n)
 
