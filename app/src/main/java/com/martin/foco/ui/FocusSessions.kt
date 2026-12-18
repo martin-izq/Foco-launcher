@@ -1,5 +1,9 @@
 package com.martin.foco.ui
 
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -168,10 +172,9 @@ fun clockLabel(epochMs: Long): String =
         .let { "%02d:%02d".format(it.hour, it.minute) }
 
 /**
- * Quick focus control as a full-screen surface on the [BlockScreen] scaffold — same brand language
- * as the friction/limit/focus block screens (breathing warm glow, thin display type, tracked
- * kicker). Depending on state it starts manual focus for a duration, resumes a skipped scheduled
- * session, or exits the current focus. Back dismisses.
+ * Quick focus control. Starting is its own positive screen ([FocusStartScreen]); a running focus
+ * sits on the [BlockScreen] scaffold with when it ends. Ending early is the destructive action and
+ * the caller routes it through the release pause; strict mode ([locked]) offers no exit at all.
  */
 @Composable
 fun FocusControlScreen(
@@ -180,59 +183,111 @@ fun FocusControlScreen(
     focus: FocusNow?,
     onSeeFocus: () -> Unit,
     allowIndefinite: Boolean,
-    canResume: Boolean,
+    resumeLabel: String?,
     untilLabel: String?,
     onStart: (minutes: Int?) -> Unit,
     onResume: () -> Unit,
     onStop: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    if (!active) {
+        FocusStartScreen(allowIndefinite, resumeLabel, onStart, onResume, onDismiss)
+        return
+    }
     BlockScreen(
         kicker = stringResource(R.string.focus_control_kicker),
-        appLabel = stringResource(if (active) R.string.focus_control_active else R.string.focus_control_start),
+        appLabel = stringResource(R.string.focus_control_active),
         onBack = onDismiss,
     ) {
-        when {
+        if (focus != null) FocusPauseDetails(focus)
+        else if (untilLabel != null) BlockBody(stringResource(R.string.focus_locked_msg, untilLabel))
+        if (locked) {
             // Strict mode: locked until it ends — no exit, but it says until when, and where to look.
-            active && locked -> {
-                if (focus != null) FocusPauseDetails(focus)
-                else BlockBody(stringResource(R.string.focus_locked_msg, untilLabel ?: ""))
-                PauseExits(onSeeFocus = onSeeFocus, onHome = onDismiss)
-            }
-            // Active focus: exit is the (destructive) prominent action; staying is the quiet one.
-            active -> {
-                if (untilLabel != null) BlockBody(stringResource(R.string.home_focus_indicator, untilLabel))
-                Spacer(Modifier.weight(1f))
-                BlockPrimaryAction(stringResource(R.string.focus_control_exit), destructive = true, onClick = onStop)
-                BlockQuietAction(stringResource(R.string.focus_keep), onClick = onDismiss)
-            }
-            // Inactive: pick a duration (giant warm number + slider) and start.
-            else -> {
-                var mins by remember { mutableIntStateOf(30) }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    mins.toString(),
-                    style = MaterialTheme.typography.displayLarge.copy(
-                        fontSize = 88.sp,
-                        fontWeight = FontWeight.Light,
-                    ),
-                    color = FocusWarm,
-                )
-                Text(
-                    stringResource(R.string.focus_min_label).uppercase(Locale.getDefault()),
-                    style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 3.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(28.dp))
-                Box(Modifier.width(240.dp)) {
-                    MinimalSlider(mins, 5, 120) { mins = it }
-                }
-                Spacer(Modifier.weight(1f))
-                BlockPrimaryAction(stringResource(R.string.focus_start_dur, mins), onClick = { onStart(mins) })
-                if (allowIndefinite) BlockQuietAction(stringResource(R.string.focus_dur_until_off)) { onStart(null) }
-                if (canResume) BlockQuietAction(stringResource(R.string.focus_resume_scheduled), onClick = onResume)
-            }
+            PauseExits(onSeeFocus = onSeeFocus, onHome = onDismiss)
+        } else {
+            Spacer(Modifier.weight(1f))
+            BlockPrimaryAction(stringResource(R.string.focus_keep), onClick = onDismiss)
+            BlockQuietAction(stringResource(R.string.focus_end_early), onClick = onStop)
         }
+    }
+}
+
+/**
+ * Starting a focus, deliberately *not* the block scaffold: this is a choice, not a pause. A calm
+ * page with a steady (not breathing) warm light, the session's name, the minutes and the end time
+ * moving with the slider, and one filled "Start".
+ */
+@Composable
+private fun FocusStartScreen(
+    allowIndefinite: Boolean,
+    resumeLabel: String?,
+    onStart: (minutes: Int?) -> Unit,
+    onResume: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    BackHandler(onBack = onDismiss)
+    var mins by remember { mutableIntStateOf(30) }
+    val until = clockLabel(System.currentTimeMillis() + mins * 60_000L)
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .clickableText {}
+            .drawBehind {
+                drawRect(
+                    Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0f to FocusWarm.copy(alpha = 0.16f),
+                            1f to Color.Transparent,
+                        ),
+                        center = Offset(size.width / 2f, 0f),
+                        radius = size.height * 0.55f,
+                    )
+                )
+            }
+            .systemBarsPadding()
+            .padding(horizontal = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Spacer(Modifier.weight(1f))
+        Text(
+            stringResource(R.string.focus_control_start).uppercase(Locale.getDefault()),
+            style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 3.sp),
+            color = MaterialTheme.colorScheme.secondary,
+        )
+        Spacer(Modifier.height(14.dp))
+        Text(
+            stringResource(R.string.focus_manual_name),
+            style = MaterialTheme.typography.displayLarge.copy(fontSize = 40.sp, fontWeight = FontWeight.Light),
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        Text(
+            stringResource(R.string.focus_start_until, until),
+            style = MaterialTheme.typography.titleMedium,
+            color = FocusWarm,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        Spacer(Modifier.weight(1f))
+        Text(
+            mins.toString(),
+            style = MaterialTheme.typography.displayLarge.copy(fontSize = 88.sp, fontWeight = FontWeight.Light),
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        Text(
+            stringResource(R.string.focus_min_label).uppercase(Locale.getDefault()),
+            style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 3.sp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(28.dp))
+        Box(Modifier.width(240.dp)) {
+            MinimalSlider(mins, 5, 120) { mins = it }
+        }
+        Spacer(Modifier.weight(1f))
+        FilledPill(stringResource(R.string.focus_start_button), Modifier.fillMaxWidth()) { onStart(mins) }
+        if (allowIndefinite) BlockQuietAction(stringResource(R.string.focus_dur_until_off)) { onStart(null) }
+        if (resumeLabel != null) BlockQuietAction(resumeLabel, onClick = onResume)
+        BlockQuietAction(stringResource(R.string.block_not_now), onClick = onDismiss)
+        Spacer(Modifier.height(20.dp))
     }
 }
 

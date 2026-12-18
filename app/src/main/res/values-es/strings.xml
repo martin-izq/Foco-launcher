@@ -151,18 +151,21 @@
     <string name="focus_control_kicker">Foco</string>
     <string name="focus_control_start">Iniciar foco</string>
     <string name="focus_control_active">En foco</string>
-    <string name="focus_control_exit_q">¿Salir del foco ahora?</string>
-    <string name="focus_control_exit">Salir</string>
     <string name="focus_dur_25">25 min</string>
     <string name="focus_dur_50">50 min</string>
     <string name="focus_duration">Duración</string>
     <string name="focus_minutes_value">%1$d min</string>
-    <string name="focus_start_dur">Iniciar · %1$d min</string>
     <string name="focus_dur_until_off">Hasta que lo apague</string>
-    <string name="focus_resume_scheduled">Reanudar foco programado</string>
     <string name="focus_locked_msg">En foco hasta las %1$s. No podés salir hasta que termine.</string>
     <string name="focus_min_label">min</string>
     <string name="focus_keep">Seguir en foco</string>
+    <string name="focus_start_button">Empezar</string>
+    <string name="focus_start_until">Hasta las %1$s</string>
+    <string name="focus_resume_named">Retomar %1$s · hasta las %2$s</string>
+    <string name="focus_end_early">Terminar ahora</string>
+    <string name="release_focus_kicker">Terminar el foco</string>
+    <string name="release_focus_body">Tus distracciones volverían a abrirse antes de las %1$s.</string>
+    <string name="release_focus_confirm">Terminarlo igual</string>
 
     <!-- Inicio -->
     <string name="home_battery">Batería %1$d%%</string>

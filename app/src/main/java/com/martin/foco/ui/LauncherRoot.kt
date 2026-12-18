@@ -498,13 +498,19 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
 
         // Quick focus control (start manual focus / resume / exit current focus)
         if (showFocusControl) {
+            val focusNameText = state.settings.focusNow(nowTick)?.let { focusName(it) }
+                ?: stringResource(R.string.focus_manual_name)
             FocusControlScreen(
                 active = focusActiveNow,
                 locked = focusLocked,
                 focus = state.settings.focusNow(nowTick),
                 onSeeFocus = openFocus,
                 allowIndefinite = !state.settings.strictFocus,
-                canResume = sessionSkipped,
+                resumeLabel = if (sessionSkipped && sessionNow != null) stringResource(
+                    R.string.focus_resume_named,
+                    sessionNow.name.ifBlank { stringResource(R.string.focus_session_generic) },
+                    minuteOfDayLabel(sessionNow.end),
+                ) else null,
                 untilLabel = focusUntil,
                 onStart = { mins ->
                     val until = if (mins == null) Long.MAX_VALUE
@@ -517,14 +523,21 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
                     showFocusControl = false
                 },
                 onStop = {
-                    vm.setManualFocusUntil(0L)
-                    if (scheduledActive && sessionNow != null) {
-                        val end = sessionNow.end
-                        val endEpoch = java.time.LocalDate.now().atTime(end / 60, end % 60)
-                            .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-                        vm.setFocusSkipUntil(endEpoch)
+                    val stop = {
+                        vm.setManualFocusUntil(0L)
+                        if (scheduledActive && sessionNow != null) {
+                            val end = sessionNow.end
+                            val endEpoch = java.time.LocalDate.now().atTime(end / 60, end % 60)
+                                .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+                            vm.setFocusSkipUntil(endEpoch)
+                        }
                     }
                     showFocusControl = false
+                    // Ending before the end time loosens the lock, so it waits like any other
+                    // release. An open-ended manual focus has no time to end "early": it stops now.
+                    if (focusUntil != null) {
+                        releaseGate.ask(ReleaseAction.FocusEnd(focusNameText, focusUntil)) { stop() }
+                    } else stop()
                 },
                 onDismiss = { showFocusControl = false },
             )
