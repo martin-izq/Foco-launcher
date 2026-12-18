@@ -146,7 +146,8 @@ fun SettingsScreen(
     }
 
     // Within Settings, back pops a page to the hub; only the hub delegates to the caller's onBack.
-    val back = { page = SettingsPage.HUB }
+    // Focus rules are a subpage of "Your focus": opened from there, back returns there.
+    val back = { if (startOnFocus && page == SettingsPage.FOCUS) onBack() else page = SettingsPage.HUB }
     BackHandler(enabled = page != SettingsPage.HUB) { back() }
 
     CompositionLocalProvider(LocalLockedTap provides { showUpsell = true }) {
@@ -175,7 +176,6 @@ fun SettingsScreen(
             SettingsPage.APPEARANCE -> AppearancePage(s, vm, lockPro, back)
             SettingsPage.FOCUS -> FocusPage(
                 s, vm, gate, a11yActive, dndGranted,
-                onOpenYourFocus = onOpenYourFocus,
                 onBack = back,
             )
             SettingsPage.PERMISSIONS -> PermissionsPage(
@@ -285,12 +285,6 @@ private fun SettingsHub(
             stringResource(R.string.settings_section_appearance),
             stringResource(R.string.settings_hub_appearance_desc),
         ) { onOpen(SettingsPage.APPEARANCE) }
-
-        HubGroupLabel(stringResource(R.string.settings_group_focus))
-        HubRow(
-            stringResource(R.string.settings_section_focus),
-            stringResource(R.string.settings_hub_focus_desc),
-        ) { onOpen(SettingsPage.FOCUS) }
 
         HubGroupLabel(stringResource(R.string.settings_group_system))
         HubRow(
@@ -691,11 +685,10 @@ private fun FocusPage(
     gate: ReleaseGate,
     a11yActive: Boolean,
     dndGranted: Boolean,
-    onOpenYourFocus: () -> Unit,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
-    PageScaffold(stringResource(R.string.settings_section_focus), onBack) {
+    PageScaffold(stringResource(R.string.your_focus_more_rules), onBack) {
         Text(
             stringResource(R.string.settings_focus_hint),
             style = MaterialTheme.typography.bodyMedium,
@@ -703,13 +696,8 @@ private fun FocusPage(
             modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
         )
 
-        // Distractions and sessions live in "Your focus"; this page keeps the finer rules.
+        // A subpage of "Your focus" (distractions and sessions live there); only the finer rules here.
         Group {
-            ActionRow(
-                title = stringResource(R.string.your_focus_title),
-                subtitle = stringResource(R.string.settings_hub_your_focus_desc),
-                onClick = onOpenYourFocus,
-            )
             ToggleRow(stringResource(R.string.settings_focus_show_home), s.showFocusOnHome, vm::setShowFocusOnHome)
         }
 

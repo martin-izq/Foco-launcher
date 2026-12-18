@@ -124,7 +124,6 @@
     <string name="limit_warn_body">You\'re close to today\'s limit here. When it runs out, this app is done for the day.</string>
     <string name="limit_warn_leave">Leave now</string>
     <string name="limit_warn_continue">Keep using it</string>
-    <string name="settings_section_focus">Focus mode</string>
     <string name="settings_focus_hint">During a session, distracting apps are greyed out and can\'t be opened. Outside sessions, a friction screen adds a pause.</string>
     <string name="settings_focus_show_home">Quick focus toggle on home</string>
     <string name="settings_enforce_blocks">Block across the system</string>
@@ -282,7 +281,6 @@
     <string name="settings_backup_import_desc">Restore from a backup file</string>
     <!-- Settings hub (redesign): grouped index of destination pages -->
     <string name="settings_group_personalization">Personalization</string>
-    <string name="settings_group_focus">Focus</string>
     <string name="settings_group_system">System</string>
     <string name="settings_section_hidden">Hidden apps</string>
     <string name="settings_section_permissions">Permissions &amp; access</string>
@@ -290,7 +288,6 @@
     <string name="settings_hub_drawer_desc">Size, search, alphabet scrubber</string>
     <string name="settings_hub_gestures_desc">Directions for widgets, drawer and quick launch</string>
     <string name="settings_hub_appearance_desc">AMOLED black and accent color</string>
-    <string name="settings_hub_focus_desc">Distracting apps, friction, sessions and rules</string>
     <string name="settings_hub_permissions_desc">Launcher, accessibility, notifications, DND</string>
     <string name="settings_hub_hidden_desc">Bring hidden apps back to the drawer</string>
     <string name="settings_hub_backup_desc">Export and import settings</string>

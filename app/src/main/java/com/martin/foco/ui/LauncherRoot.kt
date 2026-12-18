@@ -310,7 +310,6 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
                     onAppOptions = { optionsApp = it; optionsFromDrawer = true },
                     onFocusControl = { showFocusControl = true },
                     onMoreRules = {
-                        yourFocusBack = Overlay.None
                         settingsOnFocus = true
                         overlay = Overlay.Settings
                     },
@@ -320,7 +319,11 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
                 state = state,
                 vm = vm,
                 gate = releaseGate,
-                onBack = { overlay = Overlay.None; settingsOnFocus = false },
+                // Opened as "Your focus" › rules: back returns to "Your focus", not home.
+                onBack = {
+                    overlay = if (settingsOnFocus) Overlay.YourFocus else Overlay.None
+                    settingsOnFocus = false
+                },
                 onOpenYourFocus = { settingsOnFocus = false; openYourFocusFrom(Overlay.Settings) },
                 startOnFocus = settingsOnFocus,
             )

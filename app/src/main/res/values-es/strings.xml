@@ -123,7 +123,6 @@
     <string name="limit_warn_body">Estás cerca de tu límite de hoy acá. Cuando se agote, esta app se termina por hoy.</string>
     <string name="limit_warn_leave">Salir ahora</string>
     <string name="limit_warn_continue">Seguir usándola</string>
-    <string name="settings_section_focus">Modo Foco</string>
     <string name="settings_focus_hint">Durante una sesión, las apps distractoras se grisan y no se pueden abrir. Fuera de sesión, una pantalla de fricción agrega una pausa.</string>
     <string name="settings_focus_show_home">Botón de foco rápido en el inicio</string>
     <string name="settings_enforce_blocks">Bloquear en todo el sistema</string>
@@ -281,7 +280,6 @@
     <string name="settings_backup_import_desc">Restaurar desde un archivo</string>
     <!-- Hub de ajustes (rediseño): índice agrupado de páginas -->
     <string name="settings_group_personalization">Personalización</string>
-    <string name="settings_group_focus">Foco</string>
     <string name="settings_group_system">Sistema</string>
     <string name="settings_section_hidden">Apps ocultas</string>
     <string name="settings_section_permissions">Permisos y accesos</string>
@@ -289,7 +287,6 @@
     <string name="settings_hub_drawer_desc">Tamaño, buscador, guía alfabética</string>
     <string name="settings_hub_gestures_desc">Direcciones de widgets, cajón y acceso rápido</string>
     <string name="settings_hub_appearance_desc">Negro AMOLED y color de acento</string>
-    <string name="settings_hub_focus_desc">Apps que distraen, fricción, sesiones y reglas</string>
     <string name="settings_hub_permissions_desc">Launcher, accesibilidad, notificaciones, No molestar</string>
     <string name="settings_hub_hidden_desc">Volver a mostrar apps del cajón</string>
     <string name="settings_hub_backup_desc">Exportar e importar ajustes</string>
