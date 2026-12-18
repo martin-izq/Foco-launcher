@@ -30,6 +30,7 @@ import com.martin.foco.LauncherViewModel
 import com.martin.foco.data.AppInfo
 import com.martin.foco.data.BlockDecision
 import com.martin.foco.data.decideBlock
+import com.martin.foco.data.focusNow
 import com.martin.foco.data.minuteOfDayLabel
 import com.martin.foco.data.LauncherSettings.Companion.DIR_LEFT
 import com.martin.foco.service.NotificationService
@@ -114,6 +115,8 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
     }
 
     var overlay by remember { mutableStateOf(Overlay.None) }
+    // Settings opened from a pause's "See your focus" land on the focus page.
+    var settingsOnFocus by remember { mutableStateOf(false) }
     var optionsApp by remember { mutableStateOf<AppInfo?>(null) }
     // Whether the current options menu was opened from the app drawer (hides home-only actions).
     var optionsFromDrawer by remember { mutableStateOf(false) }
@@ -183,18 +186,31 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
     val badgeCounts = if (state.settings.showNotificationBadges) notifCounts else emptyMap()
 
     // Back to home when HOME is pressed
-    LaunchedEffect(Unit) {
-        vm.goHome.collect {
-            overlay = Overlay.None
-            optionsApp = null
-            renameApp = null
-            frictionApp = null
-            limitApp = null
-            overLimitApp = null
-            focusBlockApp = null
-            showFocusControl = false
-            scope.launch { horizontalPagerRef.value.scrollToPage(homeIndexState.value) }
-            scope.launch { verticalPagerRef.value.scrollToPage(0) }
+    fun resetToHome() {
+        overlay = Overlay.None
+        settingsOnFocus = false
+        optionsApp = null
+        renameApp = null
+        frictionApp = null
+        limitApp = null
+        overLimitApp = null
+        focusBlockApp = null
+        showFocusControl = false
+        scope.launch { horizontalPagerRef.value.scrollToPage(homeIndexState.value) }
+        scope.launch { verticalPagerRef.value.scrollToPage(0) }
+    }
+    LaunchedEffect(Unit) { vm.goHome.collect { resetToHome() } }
+    // "See your focus" from any pause. ponytail: lands on Settings › Focus until "Tu foco" exists.
+    val openFocus: () -> Unit = {
+        resetToHome()
+        settingsOnFocus = true
+        overlay = Overlay.Settings
+    }
+    val openFocusRequest by vm.openFocusRequest.collectAsState()
+    LaunchedEffect(openFocusRequest) {
+        if (openFocusRequest) {
+            vm.openFocusRequest.value = false
+            openFocus()
         }
     }
 
@@ -275,7 +291,8 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
                 state = state,
                 vm = vm,
                 gate = releaseGate,
-                onBack = { overlay = Overlay.None },
+                onBack = { overlay = Overlay.None; settingsOnFocus = false },
+                startOnFocus = settingsOnFocus,
             )
             // Keep adjacent pages composed so hosted AppWidgetHostViews are not detached/re-attached
             // every time we return (re-attaching left them collapsed and invisible until a resize).
@@ -413,6 +430,7 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
                 appLabel = app.displayLabel(state.settings.renames),
                 usedTodayMs = state.usage.perAppToday[app.packageName] ?: 0L,
                 limitMinutes = state.settings.appLimits[app.packageName] ?: 0,
+                onSeeFocus = openFocus,
                 onDismiss = { overLimitApp = null },
             )
         }
@@ -421,6 +439,8 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
         focusBlockApp?.let { app ->
             FocusBlockDialog(
                 appLabel = app.displayLabel(state.settings.renames),
+                focus = state.settings.focusNow(nowTick),
+                onSeeFocus = openFocus,
                 onDismiss = { focusBlockApp = null },
             )
         }
@@ -430,6 +450,8 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
             FocusControlScreen(
                 active = focusActiveNow,
                 locked = focusLocked,
+                focus = state.settings.focusNow(nowTick),
+                onSeeFocus = openFocus,
                 allowIndefinite = !state.settings.strictFocus,
                 canResume = sessionSkipped,
                 untilLabel = focusUntil,

@@ -16,6 +16,7 @@ data class FocusSession(
     val end: Int,
     val days: Set<Int>,
     val enabled: Boolean = true,
+    val name: String = "",   // optional label ("Trabajo"); blank shows a generic name
 ) {
     /** True if this session is active on weekday [day] (1..7) at [minute] of day. */
     fun isActiveAt(day: Int, minute: Int): Boolean =

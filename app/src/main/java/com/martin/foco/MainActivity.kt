@@ -33,6 +33,8 @@ class MainActivity : ComponentActivity() {
             onBound = { placement -> vm.addWidget(placement) },
         )
 
+        if (intent?.getBooleanExtra(EXTRA_OPEN_FOCUS, false) == true) vm.openFocusRequest.value = true
+
         // The back button never leaves the launcher: it returns home.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -85,7 +87,13 @@ class MainActivity : ComponentActivity() {
     /** Pressing HOME while in another app returns to the home screen. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        vm.emitGoHome()
+        if (intent.getBooleanExtra(EXTRA_OPEN_FOCUS, false)) vm.openFocusRequest.value = true
+        else vm.emitGoHome()
+    }
+
+    companion object {
+        /** Extra asking to open the focus rules on arrival (a pause's "See your focus"). */
+        const val EXTRA_OPEN_FOCUS = "open_focus"
     }
 
     override fun onResume() {

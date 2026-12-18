@@ -38,6 +38,7 @@ data class LauncherSettings(
     val appLimits: Map<String, Int> = emptyMap(), // package -> daily limit in minutes
     val focusSessions: List<FocusSession> = emptyList(),
     val manualFocusUntil: Long = 0L,   // epoch ms; focus forced ON while now < this (MAX = indefinite)
+    val manualFocusStart: Long = 0L,   // epoch ms the manual focus began (progress ring); transient
     val focusSkipUntil: Long = 0L,      // epoch ms; scheduled sessions suppressed while now < this
     val showFocusOnHome: Boolean = true, // quick focus chip on the home screen
     val dndInFocus: Boolean = true,     // turn on Do Not Disturb during focus
@@ -124,6 +125,7 @@ class SettingsRepository(private val context: Context) {
         val APP_LIMITS = stringPreferencesKey("app_limits")          // JSON Map<String,Int> (minutes/day)
         val FOCUS_SESSIONS = stringPreferencesKey("focus_sessions")  // JSON List<FocusSession>
         val MANUAL_FOCUS_UNTIL = longPreferencesKey("manual_focus_until")
+        val MANUAL_FOCUS_START = longPreferencesKey("manual_focus_start")
         val FOCUS_SKIP_UNTIL = longPreferencesKey("focus_skip_until")
         val SHOW_FOCUS_HOME = booleanPreferencesKey("show_focus_home")
         val DND_IN_FOCUS = booleanPreferencesKey("dnd_in_focus")
@@ -203,6 +205,7 @@ class SettingsRepository(private val context: Context) {
             appLimits = p[Keys.APP_LIMITS]?.let { decodeLimits(it) } ?: emptyMap(),
             focusSessions = p[Keys.FOCUS_SESSIONS]?.let { decodeSessions(it) } ?: emptyList(),
             manualFocusUntil = p[Keys.MANUAL_FOCUS_UNTIL] ?: 0L,
+            manualFocusStart = p[Keys.MANUAL_FOCUS_START] ?: 0L,
             focusSkipUntil = p[Keys.FOCUS_SKIP_UNTIL] ?: 0L,
             showFocusOnHome = p[Keys.SHOW_FOCUS_HOME] ?: true,
             dndInFocus = p[Keys.DND_IN_FOCUS] ?: true,
@@ -296,7 +299,11 @@ class SettingsRepository(private val context: Context) {
         p[Keys.FOCUS_SESSIONS] = Json.encodeToString(list)
     }
 
-    suspend fun setManualFocusUntil(v: Long) = context.dataStore.edit { it[Keys.MANUAL_FOCUS_UNTIL] = v }
+    /** Starts (or, with 0, ends) a manual focus; the start is stamped alongside for the progress ring. */
+    suspend fun setManualFocusUntil(v: Long) = context.dataStore.edit {
+        it[Keys.MANUAL_FOCUS_UNTIL] = v
+        it[Keys.MANUAL_FOCUS_START] = if (v > 0L) System.currentTimeMillis() else 0L
+    }
     suspend fun setFocusSkipUntil(v: Long) = context.dataStore.edit { it[Keys.FOCUS_SKIP_UNTIL] = v }
     suspend fun setShowFocusOnHome(v: Boolean) = putBool(Keys.SHOW_FOCUS_HOME, v)
     suspend fun setDndInFocus(v: Boolean) = putBool(Keys.DND_IN_FOCUS, v)

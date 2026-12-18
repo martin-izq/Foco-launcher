@@ -9,6 +9,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import com.martin.foco.data.SettingsRepository
+import com.martin.foco.data.focusNow
+import java.time.LocalDateTime
 import androidx.compose.ui.Modifier
 import com.martin.foco.data.BlockDecision
 import com.martin.foco.service.FocusGuard
@@ -52,7 +58,17 @@ class BlockActivity : ComponentActivity() {
             MinimalLauncherTheme(amoledDark = amoled, accent = accent) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                     when (type) {
-                        TYPE_FOCUS -> FocusBlockDialog(appLabel = label, onDismiss = { goHome() })
+                        TYPE_FOCUS -> {
+                            // Read straight from the store (not an extra) so the guard's intent stays as is.
+                            val settings by remember { SettingsRepository(this@BlockActivity).settings }
+                                .collectAsState(initial = null)
+                            FocusBlockDialog(
+                                appLabel = label,
+                                focus = settings?.focusNow(LocalDateTime.now()),
+                                onSeeFocus = { seeFocus() },
+                                onDismiss = { goHome() },
+                            )
+                        }
                         TYPE_WARNING -> LimitWarningDialog(
                             appLabel = label,
                             remainingMinutes = intent.getIntExtra(EXTRA_REMAINING, 1),
@@ -65,6 +81,7 @@ class BlockActivity : ComponentActivity() {
                             appLabel = label,
                             usedTodayMs = used,
                             limitMinutes = limit,
+                            onSeeFocus = { seeFocus() },
                             onDismiss = { goHome() },
                         )
                         else -> FrictionDialog(
@@ -92,6 +109,19 @@ class BlockActivity : ComponentActivity() {
     private fun openAnyway(pkg: String) {
         FocusGuard.grantBridge(pkg)
         releaseGuard()
+        finish()
+    }
+
+    /** Leave the blocked app for Foco's focus rules. */
+    private fun seeFocus() {
+        releaseGuard()
+        runCatching {
+            startActivity(
+                Intent(this, MainActivity::class.java)
+                    .putExtra(MainActivity.EXTRA_OPEN_FOCUS, true)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }
         finish()
     }
 

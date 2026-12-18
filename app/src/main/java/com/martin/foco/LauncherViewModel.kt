@@ -125,6 +125,12 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         _goHome.tryEmit(Unit)
     }
 
+    /**
+     * Pending "show the focus rules" request (from a pause's "See your focus", possibly in
+     * [BlockActivity]). A state, not an event, so a cold start can't drop it before the UI collects.
+     */
+    val openFocusRequest = MutableStateFlow(false)
+
     fun hasUsagePermission(): Boolean = usageRepo.hasPermission()
 
     // --- Actions ---

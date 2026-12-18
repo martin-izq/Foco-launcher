@@ -89,6 +89,7 @@ fun SettingsScreen(
     vm: LauncherViewModel,
     gate: ReleaseGate,
     onBack: () -> Unit,
+    startOnFocus: Boolean = false,
 ) {
     val context = LocalContext.current
     val s = state.settings
@@ -97,7 +98,7 @@ fun SettingsScreen(
     val showAppPicker = remember { mutableStateOf(false) }
     var editorSession by remember { mutableStateOf<FocusSession?>(null) }
     var editorIsNew by remember { mutableStateOf(false) }
-    var page by rememberSaveable { mutableStateOf(SettingsPage.HUB) }
+    var page by rememberSaveable { mutableStateOf(if (startOnFocus) SettingsPage.FOCUS else SettingsPage.HUB) }
 
     // Re-check special-access permissions / default-launcher status on resume, so they update
     // after returning from system settings.
