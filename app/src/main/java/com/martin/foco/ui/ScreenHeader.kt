@@ -7,6 +7,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -40,5 +47,20 @@ fun ScreenHeader(title: String, onBack: () -> Unit) {
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Start,
         )
+    }
+}
+
+/** The ✕ that leaves a full-screen page. [label] is what a screen reader says instead. */
+@Composable
+fun CloseButton(label: String, onClose: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier.size(48.dp).clickableText(onClose).clearAndSetSemantics {
+            contentDescription = label
+            role = Role.Button
+            onClick { onClose(); true }
+        },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("✕", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.secondary)
     }
 }

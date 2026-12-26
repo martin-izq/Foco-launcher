@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
@@ -42,6 +43,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -63,7 +67,6 @@ import com.martin.foco.BuildConfig
 import com.martin.foco.LauncherUiState
 import com.martin.foco.LauncherViewModel
 import com.martin.foco.R
-import com.martin.foco.data.FocusSession
 import com.martin.foco.data.LauncherSettings
 import com.martin.foco.data.focusActiveAt
 import com.martin.foco.service.NotificationAccessibilityService
@@ -74,7 +77,6 @@ import com.martin.foco.ui.theme.accentValueOf
 import com.martin.foco.util.canControlDnd
 import com.martin.foco.util.openAccessibilitySettings
 import com.martin.foco.util.setDnd
-import java.util.UUID
 
 /** Lets any gated ("Full-only") row open the upsell without threading a callback through every call site. */
 private val LocalLockedTap = staticCompositionLocalOf<() -> Unit> { {} }
@@ -209,6 +211,7 @@ fun SettingsScreen(
                 MenuHeader(
                     kicker = stringResource(R.string.settings_quick_kicker),
                     title = stringResource(R.string.settings_quick_choose),
+                    onClose = { showAppPicker.value = false },
                 )
                 MinimalTextField(
                     quickQuery, { quickQuery = it }, stringResource(R.string.drawer_search_hint),
@@ -399,8 +402,8 @@ private fun HomePage(
         stringResource(R.string.settings_align_center),
         stringResource(R.string.settings_align_right),
     )
-    PageScaffold(stringResource(R.string.settings_section_home), onBack) {
-        HomePreview(s, previewLabels)
+    // Pinned: the controls it illustrates are further down, so scrolling with them hid every change.
+    PageScaffold(stringResource(R.string.settings_section_home), onBack, pinned = { HomePreview(s, previewLabels) }) {
         Group(stringResource(R.string.settings_subgroup_elements)) {
             ToggleRow(stringResource(R.string.settings_clock), s.showClock, vm::setShowClock)
             ToggleRow(stringResource(R.string.settings_date), s.showDate, vm::setShowDate)
@@ -421,7 +424,7 @@ private fun HomePage(
             SizeSlider(stringResource(R.string.settings_date_size), s.dateSize, 10, 32, vm::setDateSize)
             SizeSlider(stringResource(R.string.settings_favorites_size), s.favoritesSize, 12, 36, vm::setFavoritesSize)
             SizeSlider(stringResource(R.string.settings_favorites_spacing), s.favoritesSpacing, 4, 28, vm::setFavoritesSpacing)
-            SegmentedSelector(stringResource(R.string.settings_alignment), alignOptions, s.homeAlign, onSelect = vm::setHomeAlign)
+            SegmentedSelector(stringResource(R.string.settings_alignment), alignOptions, s.homeAlign, alignGlyphs = true, onSelect = vm::setHomeAlign)
             SegmentedSelector(
                 stringResource(R.string.settings_vertical_position),
                 listOf(
@@ -439,11 +442,11 @@ private fun HomePage(
 
 /**
  * A scaled-down home that follows the sliders live: clock, date and a few favorites with the
- * current sizes, spacing and alignment. Numbers alone ("28") mean nothing; this shows what they do.
+ * current sizes, spacing, alignment, position and visible elements. Numbers alone ("28") mean nothing; this shows what they do.
  */
 @Composable
 private fun HomePreview(s: com.martin.foco.data.LauncherSettings, labels: List<String>) {
-    val k = 0.5f // preview scale
+    val k = 0.42f // preview scale
     val align = when (s.homeAlign) { 1 -> Alignment.CenterHorizontally; 2 -> Alignment.End; else -> Alignment.Start }
     Column(
         Modifier
@@ -455,12 +458,21 @@ private fun HomePreview(s: com.martin.foco.data.LauncherSettings, labels: List<S
             .background(MaterialTheme.colorScheme.background)
             .padding(horizontal = 18.dp, vertical = 14.dp),
         horizontalAlignment = align,
+        verticalArrangement = when (s.verticalPos) { 0 -> Arrangement.Top; 1 -> Arrangement.Center; else -> Arrangement.Bottom },
     ) {
         if (s.showClock) {
             Text("10:42", style = MaterialTheme.typography.displayLarge.copy(fontSize = (s.clockSize * k).sp), color = MaterialTheme.colorScheme.onBackground)
         }
         if (s.showDate) {
             Text(stringResource(R.string.settings_preview_date), style = MaterialTheme.typography.bodyMedium.copy(fontSize = (s.dateSize * k).sp), color = MaterialTheme.colorScheme.secondary)
+        }
+        // Sample values: this is about what shows up and where, not today's numbers.
+        val small = MaterialTheme.typography.labelLarge.copy(fontSize = (14 * k).sp)
+        if (s.showBattery) {
+            Text(stringResource(R.string.home_battery, 82), style = small, color = MaterialTheme.colorScheme.secondary)
+        }
+        if (s.showScreenTimeHome) {
+            Text(stringResource(R.string.home_screentime_summary, "2h 14m", 23), style = small, color = MaterialTheme.colorScheme.secondary, textAlign = when (s.homeAlign) { 1 -> TextAlign.Center; 2 -> TextAlign.End; else -> TextAlign.Start })
         }
         Spacer(Modifier.height(8.dp))
         labels.forEach {
@@ -490,7 +502,7 @@ private fun DrawerPage(
     PageScaffold(stringResource(R.string.settings_section_drawer), onBack) {
         Group {
             SizeSlider(stringResource(R.string.settings_letter_size), s.appDrawerSize, 12, 36, vm::setAppDrawerSize, locked = lockPro)
-            SegmentedSelector(stringResource(R.string.settings_alignment), alignOptions, s.appDrawerAlign, locked = lockPro, onSelect = vm::setAppDrawerAlign)
+            SegmentedSelector(stringResource(R.string.settings_alignment), alignOptions, s.appDrawerAlign, locked = lockPro, alignGlyphs = true, onSelect = vm::setAppDrawerAlign)
             SegmentedSelector(
                 stringResource(R.string.settings_search_position),
                 listOf(stringResource(R.string.settings_pos_top), stringResource(R.string.settings_pos_bottom)),
@@ -926,17 +938,23 @@ private fun DeveloperPage(
 
 /** Standard scrollable page frame: stable status-bar inset, back header, trailing breathing room. */
 @Composable
-fun PageScaffold(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .stableStatusBarsPadding()
-            .padding(horizontal = 20.dp)
-            .verticalScroll(rememberScrollState()),
-    ) {
-        ScreenHeader(title, onBack)
-        content()
-        Spacer(Modifier.height(40.dp))
+fun PageScaffold(
+    title: String,
+    onBack: () -> Unit,
+    pinned: (@Composable ColumnScope.() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(Modifier.fillMaxSize().stableStatusBarsPadding().padding(horizontal = 20.dp)) {
+        // With something [pinned], header and it stay put and only the controls scroll under them.
+        if (pinned != null) {
+            ScreenHeader(title, onBack)
+            pinned()
+        }
+        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
+            if (pinned == null) ScreenHeader(title, onBack)
+            content()
+            Spacer(Modifier.height(40.dp))
+        }
     }
 }
 
@@ -1222,13 +1240,17 @@ private fun DpSlider(label: String, value: Int, min: Int, max: Int, onChange: (I
     LabeledSlider(label, stringResource(R.string.settings_dp_value, value), value, min, max, onChange, locked)
 }
 
-/** Pill-style option selector. Collapses to a locked row (label + current option) when gated. */
+/**
+ * Pill-style option selector. Collapses to a locked row (label + current option) when gated.
+ * [alignGlyphs] draws left/center/right as text lines ([AlignGlyph]) and keeps [options] as spoken labels.
+ */
 @Composable
 private fun SegmentedSelector(
     label: String,
     options: List<String>,
     selected: Int,
     locked: Boolean = false,
+    alignGlyphs: Boolean = false,
     onSelect: (Int) -> Unit,
 ) {
     if (locked) {
@@ -1247,18 +1269,41 @@ private fun SegmentedSelector(
         ) {
             options.forEachIndexed { index, opt ->
                 val isSelected = selected == index
-                Text(
-                    opt,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent)
-                        .clickableText { onSelect(index) }
-                        .padding(horizontal = 14.dp, vertical = 6.dp),
-                )
+                val color = if (isSelected) MaterialTheme.colorScheme.onPrimary
+                else MaterialTheme.colorScheme.onSurfaceVariant
+                val pill = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent)
+                    .clickableText { onSelect(index) }
+                if (alignGlyphs) {
+                    AlignGlyph(
+                        index, color,
+                        pill.semantics { contentDescription = opt; this.selected = isSelected }
+                            .padding(horizontal = 20.dp, vertical = 11.dp),
+                    )
+                } else {
+                    Text(
+                        opt,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = color,
+                        modifier = pill.padding(horizontal = 14.dp, vertical = 6.dp),
+                    )
+                }
             }
+        }
+    }
+}
+
+/** Three lines of "text" set left (0), centered (1) or right (2): shows the alignment, not its name. */
+@Composable
+private fun AlignGlyph(align: Int, color: Color, modifier: Modifier) {
+    Column(
+        modifier.width(22.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalAlignment = when (align) { 0 -> Alignment.Start; 1 -> Alignment.CenterHorizontally; else -> Alignment.End },
+    ) {
+        listOf(22, 12, 17).forEach { w ->
+            Box(Modifier.size(w.dp, 2.dp).clip(RoundedCornerShape(50)).background(color))
         }
     }
 }
@@ -1275,8 +1320,11 @@ private fun ProUpsellSheet(onDismiss: () -> Unit, onUnlock: () -> Unit, price: S
                 .padding(horizontal = 28.dp)
                 .padding(top = 4.dp, bottom = 12.dp),
         ) {
-            ProPill()
-            Spacer(Modifier.height(14.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ProPill()
+                Spacer(Modifier.weight(1f))
+                CloseButton(stringResource(R.string.block_not_now), onDismiss, Modifier.offset(x = 16.dp))
+            }
             Text(
                 stringResource(R.string.settings_pro_title),
                 style = MaterialTheme.typography.headlineMedium,
@@ -1294,9 +1342,6 @@ private fun ProUpsellSheet(onDismiss: () -> Unit, onUnlock: () -> Unit, price: S
             }
             Spacer(Modifier.height(22.dp))
             FilledPill(stringResource(R.string.settings_pro_cta), Modifier.fillMaxWidth(), onClick = onUnlock)
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                BlockQuietAction(stringResource(R.string.block_not_now), onClick = onDismiss)
-            }
         }
     }
 }

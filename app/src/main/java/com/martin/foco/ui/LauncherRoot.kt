@@ -179,6 +179,14 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
     // Strict mode: while an active focus has a fixed end (not indefinite), it can't be exited.
     val focusLocked = state.settings.strictFocus && focusActiveNow && focusUntil != null
     var showFocusControl by remember { mutableStateOf(false) }
+    var askUsageAccess by remember { mutableStateOf(false) }
+    // Back from Android's settings with the access granted: go on to what they had tapped for.
+    LaunchedEffect(askUsageAccess, state.usage.hasPermission) {
+        if (askUsageAccess && state.usage.hasPermission) {
+            askUsageAccess = false
+            overlay = Overlay.ScreenTime
+        }
+    }
 
     // Do Not Disturb during focus (best-effort while Foco is alive; needs DND access granted).
     if (state.settings.dndInFocus) {
@@ -298,7 +306,6 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
             Overlay.ScreenTime -> ScreenTimeScreen(
                 state = state,
                 onBack = { overlay = Overlay.None },
-                onOpenYourFocus = { openYourFocusFrom(Overlay.ScreenTime) },
             )
             Overlay.YourFocus -> {
                 androidx.activity.compose.BackHandler { overlay = yourFocusBack; yourFocusBack = Overlay.None }
@@ -348,7 +355,9 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
                                 isHomeVisible = isHomeVisible,
                                 onAppClick = onAppClick,
                                 onAppLongClick = onAppLongClick,
-                                onOpenScreenTime = { overlay = Overlay.ScreenTime },
+                                onOpenScreenTime = {
+                                    if (state.usage.hasPermission) overlay = Overlay.ScreenTime else askUsageAccess = true
+                                },
                                 onOpenSettings = { overlay = Overlay.Settings },
                                 onOpenClock = { vm.openAlarms() },
                                 onOpenYourFocus = { openYourFocusFrom(Overlay.None) },
@@ -359,8 +368,13 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
                                 badgeCounts = badgeCounts,
                                 focusActive = focusActiveNow,
                                 focusUntil = focusUntil,
-                                showFocusChip = state.settings.showFocusOnHome,
+                                showFocusLamp = state.settings.showFocusOnHome,
                                 onFocusTap = { showFocusControl = true },
+                                onFocusHold = {
+                                    // Same length as last time. Strict mode never starts an open-ended one.
+                                    val last = state.settings.lastFocusMinutes
+                                    vm.startManualFocus(if (last == 0 && state.settings.strictFocus) 30 else last)
+                                },
                                 onHomeShown = vm::countHomeOpen,
                                 onPickFavorites = { showPickFavorites = true },
                             )
@@ -499,6 +513,8 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
             )
         }
 
+        if (askUsageAccess) UsageAccessDialog(onDismiss = { askUsageAccess = false })
+
         // Quick focus control (start manual focus / resume / exit current focus)
         if (showFocusControl) {
             val focusNameText = state.settings.focusNow(nowTick)?.let { focusName(it) }
@@ -509,16 +525,10 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
                 focus = state.settings.focusNow(nowTick),
                 onSeeFocus = openFocus,
                 allowIndefinite = !state.settings.strictFocus,
-                resumeLabel = if (sessionSkipped && sessionNow != null) stringResource(
-                    R.string.focus_resume_named,
-                    sessionNow.name.ifBlank { stringResource(R.string.focus_session_generic) },
-                    minuteOfDayLabel(sessionNow.end),
-                ) else null,
+                resumeLabel = if (sessionSkipped && sessionNow != null) stringResource(R.string.focus_resume) else null,
                 untilLabel = focusUntil,
                 onStart = { mins ->
-                    val until = if (mins == null) Long.MAX_VALUE
-                    else System.currentTimeMillis() + mins * 60_000L
-                    vm.setManualFocusUntil(until)
+                    vm.startManualFocus(mins ?: 0)
                     showFocusControl = false
                 },
                 onResume = {

@@ -84,7 +84,6 @@ private val MinimalTypography = Typography(
  * pauses and the glow. Never use it for selection, upsell or decoration, regardless of accent.
  */
 val FocusWarm = Color(0xFFD8A24A)
-val OnFocusWarm = Color(0xFF1A1206)
 
 /** Preset accent colors; index 0 = default (monochrome). Tints primary (badges, highlights…). */
 val AccentColors: List<Color?> = listOf(

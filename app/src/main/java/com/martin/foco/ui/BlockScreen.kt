@@ -3,6 +3,8 @@ package com.martin.foco.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -12,7 +14,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -33,6 +34,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import com.martin.foco.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -54,12 +57,17 @@ import kotlinx.coroutines.delay
  *
  * The [content] slot runs inside the main column (below the kicker + app name), so screens can use
  * `Spacer(Modifier.weight(1f))` to compose their own vertical rhythm down to their actions.
+ *
+ * [showClose] puts a ✕ on top that does the same as back: the "not now" of every pause.
+ * [closeLabel] says where it leads, for screen readers.
  */
 @Composable
 fun BlockScreen(
     kicker: String,
     appLabel: String,
     onBack: () -> Unit,
+    showClose: Boolean = false,
+    closeLabel: String = stringResource(R.string.block_go_home),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     BackHandler(onBack = onBack)
@@ -124,6 +132,11 @@ fun BlockScreen(
         content()
         Spacer(Modifier.height(28.dp))
     }
+    if (showClose) {
+        Box(Modifier.fillMaxSize().systemBarsPadding().padding(top = 4.dp, end = 12.dp), contentAlignment = Alignment.TopEnd) {
+            CloseButton(closeLabel, onBack)
+        }
+    }
 }
 
 /** Centered supporting line on a block screen. */
@@ -139,22 +152,31 @@ fun BlockBody(text: String, topPadding: Int = 10) {
 }
 
 /**
- * The countdown as the screen's centerpiece: a huge thin number in the warm light. Fixed height so
- * the layout doesn't jump when it fades out at zero.
+ * The countdown as the screen's centerpiece: the seconds inside the same warm ring that shows a
+ * running focus ([FocusRing]), emptying as they go. The 168dp slot stays when it fades out at zero,
+ * so the layout doesn't jump.
  */
 @Composable
-fun BlockCountdown(remaining: Int) {
-    Box(Modifier.height(120.dp), contentAlignment = Alignment.Center) {
+fun BlockCountdown(remaining: Int, total: Int) {
+    // A linear 1 s tween per tick, so the arc drains smoothly instead of stepping.
+    val fraction by animateFloatAsState(
+        remaining.toFloat() / total.coerceAtLeast(1),
+        tween(1000, easing = LinearEasing),
+        label = "ring",
+    )
+    Box(Modifier.height(168.dp), contentAlignment = Alignment.Center) {
         Crossfade(targetState = remaining > 0, label = "countdown") { counting ->
             if (counting) {
-                Text(
-                    remaining.toString(),
-                    style = MaterialTheme.typography.displayLarge.copy(
-                        fontSize = 92.sp,
-                        fontWeight = FontWeight.Light,
-                    ),
-                    color = FocusWarm,
-                )
+                FocusRing(fraction) {
+                    Text(
+                        remaining.toString(),
+                        style = MaterialTheme.typography.displayLarge.copy(
+                            fontSize = 64.sp,
+                            fontWeight = FontWeight.Light,
+                        ),
+                        color = FocusWarm,
+                    )
+                }
             }
         }
     }
@@ -163,12 +185,17 @@ fun BlockCountdown(remaining: Int) {
 /**
  * The healthy way out — deliberately the easy, prominent action: an outlined pill (same language
  * as the home focus chip at rest). [destructive] tints it with the error color for the "exit focus"
- * action.
+ * action. [quiet] dims the label: the same button for the way through (open anyway, keep using it),
+ * so it's easy to tap but still second to the healthy exit.
  */
 @Composable
-fun BlockPrimaryAction(text: String, onClick: () -> Unit, destructive: Boolean = false) {
+fun BlockPrimaryAction(text: String, onClick: () -> Unit, destructive: Boolean = false, quiet: Boolean = false) {
     val shape = RoundedCornerShape(50)
-    val color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onBackground
+    val color = when {
+        destructive -> MaterialTheme.colorScheme.error
+        quiet -> MaterialTheme.colorScheme.secondary
+        else -> MaterialTheme.colorScheme.onBackground
+    }
     Text(
         text,
         style = MaterialTheme.typography.titleMedium,
@@ -200,21 +227,6 @@ fun FilledPill(text: String, modifier: Modifier = Modifier, enabled: Boolean = t
     )
 }
 
-/** The escape hatch — quiet on purpose; disabled (dimmed) until the countdown ends. */
-@Composable
-fun BlockQuietAction(text: String, enabled: Boolean = true, onClick: () -> Unit) {
-    Text(
-        text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.secondary.copy(alpha = if (enabled) 1f else 0.35f),
-        modifier = Modifier
-            .padding(top = 14.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .then(if (enabled) Modifier.clickableText(onClick) else Modifier)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-    )
-}
-
 /** Seconds left on a pause, ticking down to 0. Starts over only if the screen is recreated. */
 @Composable
 fun rememberBlockCountdown(seconds: Int): Int {
@@ -230,79 +242,34 @@ fun rememberBlockCountdown(seconds: Int): Int {
 
 /**
  * The choreography shared by the screens where the wait *reveals* the escape instead of merely
- * enabling it. While the countdown runs there is nothing to act on — only the breathing number and
- * the calm [keepText] at the bottom. At zero the number dissolves, [keepText] rises into its place
- * as the centerpiece, and [escapeText] fades in, quiet, where [keepText] used to sit.
+ * enabling it. While the countdown runs there is only the draining ring; at zero it dissolves and
+ * [escapeText] fades in at the bottom, quiet. The conservative way out is the screen's ✕, there from
+ * the first second, so it's never harder to reach than the escape.
  *
- * So the conservative choice is never harder to reach than the escape, and the escape can't be
- * stared at before the pause is over. Two screens wear it, with the roles swapped: friction before
- * opening an app (keep = "not now", escape = open it anyway) and [ConfirmReleaseScreen] before
- * loosening a lock (keep = leave the lock alone, escape = the loosening change itself).
+ * Two screens wear it: friction before opening an app (escape = open it anyway) and
+ * [ConfirmReleaseScreen] before loosening a lock (escape = the loosening change itself).
  *
  * Owns the vertical rhythm from the body down to the actions, so callers just place it last.
  */
 @Composable
-fun ColumnScope.BlockReveal(
-    remaining: Int,
-    keepText: String,
-    onKeep: () -> Unit,
-    escapeText: String,
-    onEscape: () -> Unit,
-) {
-    val done = remaining <= 0
+fun ColumnScope.BlockReveal(remaining: Int, total: Int, escapeText: String, onEscape: () -> Unit) {
     Spacer(Modifier.weight(1f))
-    RevealCountdownSlot(remaining = remaining, done = done, keepText = keepText, onKeep = onKeep)
+    BlockCountdown(remaining, total)
     Spacer(Modifier.weight(1f))
-    RevealActionSlot(done = done, keepText = keepText, onKeep = onKeep, escapeText = escapeText, onEscape = onEscape)
+    RevealEscape(visible = remaining <= 0, text = escapeText, onClick = onEscape)
 }
 
-/**
- * Centerpiece: the countdown fades out and, once it's over, [keepText] rises into its place as the
- * prominent action. [BlockCountdown] keeps the 120dp slot even at zero, so nothing jumps when the
- * pill takes over. Kept in its own composable so [AnimatedVisibility] resolves against the [Box]'s
- * scope rather than the outer `ColumnScope` overload.
- */
+/** Its own composable so [AnimatedVisibility] resolves against the [Box], not the `ColumnScope` overload. */
 @Composable
-private fun RevealCountdownSlot(remaining: Int, done: Boolean, keepText: String, onKeep: () -> Unit) {
-    Box(contentAlignment = Alignment.Center) {
-        BlockCountdown(remaining)
-        AnimatedVisibility(
-            visible = done,
-            enter = fadeIn(tween(400)) + slideInVertically(tween(400)) { it / 3 },
-            exit = fadeOut(),
-        ) {
-            BlockPrimaryAction(keepText, onClick = onKeep)
-        }
-    }
-}
-
-/**
- * Bottom slot: [keepText] waits here, calm, during the count; when it's over it hands the spot to
- * [escapeText] (rising up out of it, quiet on purpose).
- */
-@Composable
-private fun RevealActionSlot(
-    done: Boolean,
-    keepText: String,
-    onKeep: () -> Unit,
-    escapeText: String,
-    onEscape: () -> Unit,
-) {
+private fun RevealEscape(visible: Boolean, text: String, onClick: () -> Unit) {
     Box(Modifier.height(56.dp), contentAlignment = Alignment.Center) {
         AnimatedVisibility(
-            visible = !done,
-            enter = fadeIn(),
-            exit = fadeOut() + slideOutVertically(tween(400)) { -it / 3 },
-        ) {
-            BlockPrimaryAction(keepText, onClick = onKeep)
-        }
-        AnimatedVisibility(
-            visible = done,
+            visible = visible,
             enter = fadeIn(tween(400, delayMillis = 120)) +
                 slideInVertically(tween(400, delayMillis = 120)) { it / 2 },
             exit = fadeOut(),
         ) {
-            BlockQuietAction(text = escapeText, onClick = onEscape)
+            BlockPrimaryAction(text, onClick = onClick, quiet = true)
         }
     }
 }

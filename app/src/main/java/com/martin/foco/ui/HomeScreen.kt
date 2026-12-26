@@ -5,12 +5,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,6 +40,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.Alignment
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -62,7 +63,6 @@ import com.martin.foco.data.LauncherSettings.Companion.DIR_LEFT
 import com.martin.foco.data.LauncherSettings.Companion.DIR_RIGHT
 import com.martin.foco.data.LauncherSettings.Companion.DIR_UP
 import com.martin.foco.ui.theme.FocusWarm
-import com.martin.foco.ui.theme.OnFocusWarm
 import com.martin.foco.service.NotificationAccessibilityService
 import com.martin.foco.util.formatDuration
 import com.martin.foco.util.openNotificationShade
@@ -91,16 +91,18 @@ fun HomeScreen(
     badgeCounts: Map<String, Int> = emptyMap(),
     focusActive: Boolean = false,
     focusUntil: String? = null,
-    showFocusChip: Boolean = false,
+    showFocusLamp: Boolean = false,
     onFocusTap: () -> Unit = {},
+    onFocusHold: () -> Unit = {},
     onHomeShown: () -> Unit = {},
     onPickFavorites: () -> Unit = {},
 ) {
     val s = state.settings
-    // The gesture help line lives for the first 7 days or 20 home opens; each open counts until then.
+    // The gesture hints (help line + edge marks) show the first few times only. Counted on leaving
+    // (swipe away, app opened, screen off), so they never vanish while the user is reading them.
     val gestureHint = s.gestureHintActive(System.currentTimeMillis())
-    LaunchedEffect(isHomeVisible) {
-        if (isHomeVisible && gestureHint) onHomeShown()
+    LifecycleResumeEffect(isHomeVisible, gestureHint) {
+        onPauseOrDispose { if (isHomeVisible && gestureHint) onHomeShown() }
     }
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(Unit) {
@@ -147,18 +149,28 @@ fun HomeScreen(
         else -> TextAlign.Start
     }
 
+    val lampShown = showFocusLamp || focusActive
+    var holdingLamp by remember { mutableStateOf(false) }
+    val lampProgress by animateFloatAsState(
+        if (holdingLamp) 1f else 0f,
+        tween(if (holdingLamp) LAMP_HOLD_MS else 200, easing = LinearEasing),
+        label = "lampHold",
+    )
+    val lit by animateFloatAsState(if (focusActive) 1f else 0f, tween(800), label = "lampLit")
+
     Box(Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            // Warm "light on" glow from the top while in focus.
+            // Warm "light on" glow from the lamp while in focus; it starts rising as the lamp is held.
             .drawBehind {
-                if (focusActive) {
+                val glow = maxOf(lit, lampProgress * 0.4f)
+                if (glow > 0f) {
                     drawRect(
                         brush = Brush.radialGradient(
                             colorStops = arrayOf(
-                                0f to FocusWarm.copy(alpha = 0.28f),
-                                0.45f to FocusWarm.copy(alpha = 0.12f),
+                                0f to FocusWarm.copy(alpha = 0.28f * glow),
+                                0.45f to FocusWarm.copy(alpha = 0.12f * glow),
                                 1f to Color.Transparent,
                             ),
                             center = Offset(size.width / 2f, 0f),
@@ -270,6 +282,25 @@ fun HomeScreen(
             },
         horizontalAlignment = horizontalAlign,
     ) {
+        // In the flow, not over it: a swipe down that starts on the lamp still opens the shade.
+        if (lampShown) {
+            FocusLamp(
+                active = focusActive,
+                label = when {
+                    focusActive && focusUntil != null -> stringResource(R.string.focus_start_until, focusUntil)
+                    focusActive -> stringResource(R.string.home_focus_active)
+                    gestureHint -> stringResource(R.string.home_focus_hint)
+                    else -> null
+                },
+                labelColor = if (focusActive) FocusWarm else MaterialTheme.colorScheme.secondary,
+                lit = { lit },
+                progress = { lampProgress },
+                onHolding = { holdingLamp = it },
+                onHold = onFocusHold,
+                onTap = onFocusTap,
+            )
+        }
+
         // Top spacer: pushes content down when the position is center or bottom
         if (s.verticalPos != 0) Spacer(Modifier.weight(1f))
 
@@ -277,33 +308,9 @@ fun HomeScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 28.dp, end = 28.dp, top = 48.dp, bottom = 8.dp),
+                .padding(start = 28.dp, end = 28.dp, top = if (lampShown) 12.dp else 48.dp, bottom = 8.dp),
             horizontalAlignment = horizontalAlign,
         ) {
-            // Focus chip: tap to start manual focus, or (when active) to exit. Shows the state.
-            if (showFocusChip || focusActive) {
-                val chipText = when {
-                    focusActive && focusUntil != null -> stringResource(R.string.home_focus_indicator, focusUntil)
-                    focusActive -> stringResource(R.string.home_focus_active)
-                    else -> stringResource(R.string.home_focus_off)
-                }
-                val chipShape = RoundedCornerShape(50)
-                // Warm "light on" when in focus; a quiet outline at rest.
-                val chipBg = if (focusActive) {
-                    Modifier.clip(chipShape).background(FocusWarm)
-                } else {
-                    Modifier.clip(chipShape).border(1.dp, MaterialTheme.colorScheme.outline, chipShape)
-                }
-                Text(
-                    text = chipText,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (focusActive) OnFocusWarm else MaterialTheme.colorScheme.secondary,
-                    modifier = chipBg
-                        .clickableText(onFocusTap)
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
-                )
-                Spacer(Modifier.height(10.dp))
-            }
             if (s.showClock) {
                 Text(
                     text = now.format(DateTimeFormatter.ofPattern("HH:mm")),
@@ -353,6 +360,7 @@ fun HomeScreen(
                 ),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.secondary,
+                textAlign = textAlign,
                 modifier = Modifier
                     .padding(horizontal = 28.dp)
                     .padding(bottom = 8.dp)
@@ -425,9 +433,11 @@ fun HomeScreen(
         }
         Spacer(Modifier.height(24.dp))
     }
-    // Hairline marks at both edges: there's something on each side, long after the help line is gone.
-    EdgeMark(Modifier.align(Alignment.CenterStart).padding(start = 5.dp))
-    EdgeMark(Modifier.align(Alignment.CenterEnd).padding(end = 5.dp))
+    // Hairline marks at both edges: there's something on each side. They retire with the help line.
+    if (gestureHint) {
+        EdgeMark(Modifier.align(Alignment.CenterStart).padding(start = 5.dp))
+        EdgeMark(Modifier.align(Alignment.CenterEnd).padding(end = 5.dp))
+    }
     }
 }
 

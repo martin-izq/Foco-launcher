@@ -7,7 +7,6 @@
     <string name="common_remove">Quitar</string>
     <string name="common_show">Mostrar</string>
     <string name="common_done">Listo</string>
-    <string name="common_edit">Editar</string>
 
     <!-- Menú de opciones de app -->
     <string name="app_options_kicker">App</string>
@@ -17,7 +16,6 @@
     <string name="app_options_distracting_locked">Bloqueado mientras el foco está activo</string>
     <string name="app_options_hide">Ocultar app</string>
     <string name="app_options_limit">Límite de tiempo</string>
-    <string name="app_options_limit_set">Límite: %1$d min</string>
     <string name="app_options_info">Info de la app</string>
     <string name="app_options_uninstall">Desinstalar</string>
 
@@ -36,7 +34,6 @@
          pausa de fricción con los roles dados vuelta — dejar la traba es la acción protagonista y el
          cambio en sí es la callada, que recién aparece cuando termina la espera. Cada cuerpo nombra
          la consecuencia en los términos del usuario, nunca el setting que escribe. -->
-    <string name="release_hint">No cambia nada hasta que lo elijas al terminar la espera.</string>
     <string name="release_keep_lock">Dejarla como está</string>
     <string name="release_keep_limit">Dejar el límite</string>
     <string name="release_keep_on">Dejarlo prendido</string>
@@ -59,14 +56,15 @@
     <string name="release_seconds_confirm">Acortarla igual</string>
 
     <string name="release_enforce_kicker">Apagar el bloqueo</string>
+    <string name="release_enforce_body_none">El foco y los límites diarios ya no frenarían las apps que abras desde una notificación u otra app.</string>
     <plurals name="release_enforce_body">
-        <item quantity="one">La app que marcaste se abriría sin pausa cuando entrás desde una notificación o desde otra app. Es el interruptor que sostiene a los demás.</item>
-        <item quantity="other">Las %1$d apps que marcaste se abrirían sin pausa cuando entrás desde una notificación o desde otra app. Es el interruptor que sostiene a los demás.</item>
+        <item quantity="one">La app que marcaste se abriría sin pausa desde una notificación u otra app.</item>
+        <item quantity="other">Las %1$d apps que marcaste se abrirían sin pausa desde una notificación u otra app.</item>
     </plurals>
     <string name="release_enforce_confirm">Apagarlo igual</string>
 
     <string name="release_strict_kicker">Apagar el modo estricto</string>
-    <string name="release_strict_body">Un foco temporizado volvería a poder cortarse antes de tiempo, cuando tengas ganas.</string>
+    <string name="release_strict_body">Un foco con hora de fin se podría cortar antes.</string>
     <string name="release_strict_confirm">Apagarlo igual</string>
 
     <string name="release_session_kicker">Sesión de foco</string>
@@ -79,29 +77,6 @@
 
     <!-- Frases de fricción: se elige una al azar en cada pausa, del set que corresponde al tiempo
          de uso de hoy en la app (calmas al principio, más directas a medida que se acumula). -->
-    <string-array name="friction_lines_calm">
-        <item>Respirá un segundo. ¿Realmente lo necesitás ahora?</item>
-        <item>¿Qué ibas a hacer antes de agarrar el teléfono?</item>
-        <item>¿Buscás algo puntual o sólo algo?</item>
-        <item>El impulso pasa solo en un minuto.</item>
-        <item>No pasa nada si entrás. Pero podés no hacerlo.</item>
-        <item>¿Esto lo elegiste o fue el pulgar?</item>
-    </string-array>
-    <string-array name="friction_lines_mid">
-        <item>Ya estuviste acá hoy. ¿Encontraste lo que buscabas?</item>
-        <item>¿Cuántas veces más pensás abrirla hoy?</item>
-        <item>Podés volver más tarde. Va a seguir estando.</item>
-        <item>Este es un rato que no vuelve.</item>
-        <item>¿Y si esta vez la dejás pasar?</item>
-    </string-array>
-    <string-array name="friction_lines_direct">
-        <item>No hay nada nuevo.</item>
-        <item>Esto no es una decisión, es un reflejo.</item>
-        <item>Ya le diste bastante tiempo hoy.</item>
-        <item>Nada de lo que hay adentro te está esperando.</item>
-        <item>Sabés cómo termina esto.</item>
-        <item>¿De verdad? ¿Otra vez?</item>
-    </string-array>
 
     <!-- Límite de tiempo / Foco -->
     <string name="limit_dialog_title">Límite diario — %1$s</string>
@@ -118,13 +93,16 @@
     <string name="focus_until_today">Hasta las %1$s de hoy</string>
     <string name="limit_frees_at">Se libera mañana a las 00:00.</string>
     <string name="limit_used_of">Usaste %1$d de %2$d min hoy.</string>
-    <string name="limit_warn_remaining">quedan %1$d min</string>
+    <plurals name="limit_warn_left">
+        <item quantity="one">queda</item>
+        <item quantity="other">quedan</item>
+    </plurals>
     <string name="focus_session_name_label">Nombre (opcional)</string>
     <string name="limit_warn_body">Estás cerca de tu límite de hoy acá. Cuando se agote, esta app se termina por hoy.</string>
     <string name="limit_warn_leave">Salir ahora</string>
     <string name="limit_warn_continue">Seguir usándola</string>
     <string name="settings_focus_hint">Durante una sesión, las apps distractoras se grisan y no se pueden abrir. Fuera de sesión, una pantalla de fricción agrega una pausa.</string>
-    <string name="settings_focus_show_home">Botón de foco rápido en el inicio</string>
+    <string name="settings_focus_show_home">Luz de foco en el inicio</string>
     <string name="settings_enforce_blocks">Bloquear en todo el sistema</string>
     <string name="settings_enforce_blocks_grant">Activá el servicio de accesibilidad</string>
     <string name="settings_enforce_blocks_hint">Necesario para bloquear apps abiertas fuera de Foco</string>
@@ -138,7 +116,6 @@
     <string name="settings_strict_focus">Modo estricto (no se puede salir)</string>
     <string name="settings_strict_hint">Una vez que iniciás un foco con tiempo, no podés salir hasta que termine. La opción \"hasta que lo apague\" queda deshabilitada.</string>
     <string name="settings_strict_locked">Hay un foco estricto en curso — no podés desactivar esto ni salir hasta que termine.</string>
-    <string name="settings_focus_sessions">Sesiones programadas</string>
     <string name="settings_focus_friction">Fricción (fuera de sesión)</string>
     <string name="settings_focus_add">+ Agregar sesión</string>
     <string name="focus_session_edit">Sesión de foco</string>
@@ -150,17 +127,15 @@
     <string name="focus_control_kicker">Foco</string>
     <string name="focus_control_start">Iniciar foco</string>
     <string name="focus_control_active">En foco</string>
-    <string name="focus_dur_25">25 min</string>
-    <string name="focus_dur_50">50 min</string>
-    <string name="focus_duration">Duración</string>
     <string name="focus_minutes_value">%1$d min</string>
     <string name="focus_dur_until_off">Hasta que lo apague</string>
+    <string name="focus_no_end_short">sin fin</string>
     <string name="focus_locked_msg">En foco hasta las %1$s. No podés salir hasta que termine.</string>
     <string name="focus_min_label">min</string>
     <string name="focus_keep">Seguir en foco</string>
     <string name="focus_start_button">Empezar</string>
     <string name="focus_start_until">Hasta las %1$s</string>
-    <string name="focus_resume_named">Retomar %1$s · hasta las %2$s</string>
+    <string name="focus_resume">Retomar sesión</string>
     <string name="focus_end_early">Terminar ahora</string>
     <string name="release_focus_kicker">Terminar el foco</string>
     <string name="release_focus_body">Tus distracciones volverían a abrirse antes de las %1$s.</string>
@@ -168,9 +143,9 @@
 
     <!-- Inicio -->
     <string name="home_battery">Batería %1$d%%</string>
-    <string name="home_screentime_summary">Hoy: %1$s  ·  %2$d desbloqueos</string>
+    <string name="home_screentime_summary">%1$s de pantalla\n%2$d desbloqueos</string>
     <string name="home_screentime_enable">Activá Tiempo de pantalla →</string>
-    <string name="home_focus_indicator">En foco · hasta %1$s</string>
+    <string name="home_focus_hint">Mantené para enfocarte\nTocá para elegir el tiempo</string>
     <string name="app_in_focus_tag">en foco ›</string>
     <string name="home_empty_left">Sin favoritas todavía.\nDeslizá a la izquierda para elegir favoritas.</string>
     <string name="home_empty_right">Sin favoritas todavía.\nDeslizá a la derecha para elegir favoritas.</string>
@@ -200,12 +175,12 @@
     <string name="onboarding_perm_a11y_body">Bajar notificaciones y bloquear la pantalla desde el inicio, y que tus bloqueos de foco funcionen en todas las apps — no solo en las que abrís desde Foco. Para eso, Foco detecta qué app está en primer plano. Nunca lee lo que hay en tu pantalla.</string>
     <string name="onboarding_enable">Activar</string>
     <string name="onboarding_next">Siguiente</string>
-    <string name="onboarding_skip">Saltar</string>
-    <string name="onboarding_welcome_body">Un inicio solo de texto que no se mete en el medio, y te frena un momento antes de las apps que te atrapan.</string>
+    <string name="onboarding_skip">Salir de la configuración</string>
     <string name="onboarding_fav_title">Elegí tus favoritas</string>
     <string name="onboarding_fav_body">Hasta %1$d. Van a estar en tu inicio.</string>
     <string name="onboarding_dist_title">¿Qué apps te distraen?</string>
     <string name="onboarding_dist_body">Foco te va a frenar un momento antes de abrirlas.</string>
+    <string name="onboarding_dist_tag">con pausa</string>
     <string name="onboarding_next_n">Siguiente · %1$d elegidas</string>
     <string name="onboarding_perm_launcher">Foco como inicio</string>
     <string name="onboarding_perm_launcher_body">Para que Foco se abra al tocar Inicio.</string>
@@ -218,10 +193,6 @@
     <string name="settings_date">Fecha</string>
     <string name="settings_battery">Batería</string>
     <string name="settings_screentime_summary">Resumen de tiempo de pantalla</string>
-    <string name="settings_notif_gesture_title">Notificaciones al deslizar hacia abajo</string>
-    <string name="settings_notif_enabled">Activado</string>
-    <string name="settings_notif_tap_enable">Tocá para activar (accesibilidad)</string>
-    <string name="settings_section_home_custom">Personalización de inicio</string>
     <string name="settings_clock_size">Tamaño del reloj</string>
     <string name="settings_date_size">Tamaño de la fecha</string>
     <string name="settings_favorites_size">Tamaño del texto</string>
@@ -234,7 +205,6 @@
     <string name="settings_vertical_position">Posición vertical</string>
     <string name="settings_pos_top">Arriba</string>
     <string name="settings_pos_bottom">Abajo</string>
-    <string name="settings_widgets_screen">Pantalla de widgets</string>
     <string name="settings_clock_opens_alarms">Tocar la hora abre el reloj</string>
     <string name="settings_hide_status_bar">Ocultar barra superior</string>
     <string name="settings_notif_badges">Globos de notificación</string>
@@ -246,10 +216,7 @@
     <string name="settings_gesture_widgets">Widgets</string>
     <string name="settings_gesture_quick">Acceso rápido</string>
     <string name="settings_gesture_drawer">Cajón de apps</string>
-    <string name="settings_section_quick">Acceso rápido</string>
     <string name="settings_quick_app_dir">App de acceso rápido (%1$s)</string>
-    <string name="settings_quick_app_right">App al deslizar a la derecha</string>
-    <string name="settings_quick_app_left">App al deslizar a la izquierda</string>
     <string name="settings_quick_unset">Sin configurar — tocá para elegir</string>
     <string name="settings_quick_remove">Quitar acceso rápido</string>
     <string name="settings_quick_choose">Elegir app de acceso rápido</string>
@@ -258,12 +225,8 @@
     <string name="settings_search_position">Posición del buscador</string>
     <string name="settings_alphabet_index">Guía alfabética</string>
     <string name="settings_scrubber_width">Ancho de la guía</string>
-    <string name="settings_section_distractions">Reducir distracciones</string>
     <string name="settings_friction_screen">Pantalla de fricción</string>
     <string name="settings_friction_pause">Pausa antes de abrir</string>
-    <string name="settings_distracting_apps">Apps distractoras (%1$d)</string>
-    <string name="settings_no_distracting">Ninguna app marcada como distractora.</string>
-    <string name="settings_distracting_locked">No se pueden quitar apps mientras hay un foco activo.</string>
     <string name="settings_section_appearance">Apariencia</string>
     <string name="settings_amoled">Tema oscuro AMOLED (negro puro)</string>
     <string name="settings_accent">Color de acento</string>
@@ -333,7 +296,6 @@
     <string name="widgets_remove_title">¿Quitar widget?</string>
     <string name="widgets_resize_hint">Arrastrá la barra para el alto · mantené presionado un widget para moverlo o quitarlo</string>
     <string name="settings_quick_kicker">Acceso rápido</string>
-    <string name="widget_picker_kicker">Widget</string>
     <string name="widget_picker_title">Elegí un widget</string>
     <string name="widget_picker_empty">No hay widgets disponibles.</string>
     <string name="widget_picker_loading">Cargando widgets…</string>
@@ -357,8 +319,8 @@
     <string name="your_focus_more_rules">Más reglas del foco</string>
     <string name="your_focus_more_rules_desc">Pausa, bloqueo en todo el teléfono, modo estricto</string>
     <string name="your_focus_add_distractions">Agregar distracciones</string>
+    <string name="your_focus_add_row">+ Agregar distracciones</string>
     <string name="your_focus_add_n">Agregar %1$d</string>
-    <string name="screentime_your_focus">Tu foco ›</string>
     <string name="settings_perm_usage_needed">Tenés límites diarios: sin este permiso no se cuentan.</string>
     <string name="app_options_used_of">%1$d de %2$d min hoy</string>
     <string name="app_options_used">%1$d min hoy</string>

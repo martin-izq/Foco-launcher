@@ -6,12 +6,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -107,6 +105,12 @@ fun YourFocusScreen(
                     },
                 )
             }
+            Text(
+                stringResource(R.string.your_focus_add_row),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.clickableText { showAdd = true }.padding(vertical = 10.dp),
+            )
         }
 
         Group(stringResource(R.string.your_focus_sessions, s.focusSessions.size)) {
@@ -154,11 +158,6 @@ fun YourFocusScreen(
                 subtitle = stringResource(R.string.your_focus_more_rules_desc),
                 onClick = onMoreRules,
             )
-        }
-
-        Spacer(Modifier.height(28.dp))
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            BlockPrimaryAction(stringResource(R.string.your_focus_add_distractions), onClick = { showAdd = true })
         }
     }
 
@@ -324,22 +323,24 @@ fun AppChecklistDialog(
     max: Int? = null,
 ) {
     var picked by remember { mutableStateOf(listOf<String>()) }
-    MinimalMenuList(onDismiss) {
-        item { MenuHeader(kicker = stringResource(R.string.your_focus_title), title = title) }
+    MinimalMenuList(
+        onDismiss,
+        footer = {
+            Box(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
+                DialogActions {
+                    DialogButton(confirmText(picked.size), enabled = picked.isNotEmpty()) {
+                        onConfirm(picked)
+                        onDismiss()
+                    }
+                }
+            }
+        },
+    ) {
+        item { MenuHeader(kicker = stringResource(R.string.your_focus_title), title = title, onClose = onDismiss) }
         items(apps, key = { it.packageName }) { app ->
             val on = app.packageName in picked
             CheckRow(app.originalLabel, on, enabled = on || max == null || picked.size < max) {
                 picked = if (on) picked - app.packageName else picked + app.packageName
-            }
-        }
-        item {
-            DialogActions {
-                DialogButton(stringResource(R.string.common_cancel), emphasized = false, onClick = onDismiss)
-                DialogButton(confirmText(picked.size), enabled = picked.isNotEmpty()) {
-                    onConfirm(picked)
-                    onDismiss()
-                }
-                Spacer(Modifier.width(16.dp))
             }
         }
     }

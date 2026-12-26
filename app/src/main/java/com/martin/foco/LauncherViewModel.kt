@@ -154,6 +154,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun setAppLimit(app: AppInfo, minutes: Int?) { viewModelScope.launch { settingsRepo.setAppLimit(app.packageName, minutes) } }
     fun upsertFocusSession(session: FocusSession) { viewModelScope.launch { settingsRepo.upsertFocusSession(session) } }
     fun removeFocusSession(id: String) { viewModelScope.launch { settingsRepo.removeFocusSession(id) } }
+    /** Starts a manual focus now ([minutes] 0 = no end time) and remembers the length for the lamp. */
+    fun startManualFocus(minutes: Int) { viewModelScope.launch { settingsRepo.startManualFocus(minutes) } }
     fun setManualFocusUntil(v: Long) { viewModelScope.launch { settingsRepo.setManualFocusUntil(v) } }
     fun setFocusSkipUntil(v: Long) { viewModelScope.launch { settingsRepo.setFocusSkipUntil(v) } }
     fun setShowFocusOnHome(v: Boolean) { viewModelScope.launch { settingsRepo.setShowFocusOnHome(v) } }

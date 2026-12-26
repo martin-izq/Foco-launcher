@@ -4,17 +4,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -28,7 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -41,9 +31,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import kotlin.random.Random
+import kotlinx.coroutines.delay
+import com.martin.foco.ui.theme.FocusWarm
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.alpha
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -63,9 +70,9 @@ private const val MAX_FAVORITES = 6
 
 /**
  * First run in four steps that leave the app set up instead of a tour to read: what Foco is → pick
- * up to six favorites → pick your distractions → permissions, each with one line of why. Every step
- * has a visible "Next", progress dots and "Skip". Gestures aren't explained here: the real home
- * teaches them with its edge marks and help line.
+ * up to six favorites → pick your distractions → permissions, each with one line of why. The step
+ * count and a ✕ that leaves the setup sit on top; "Next" is the only button. Gestures aren't
+ * explained here: the real home teaches them with its edge marks and help line.
  */
 @Composable
 fun OnboardingScreen(state: LauncherUiState, vm: LauncherViewModel, onFinish: () -> Unit) {
@@ -75,22 +82,38 @@ fun OnboardingScreen(state: LauncherUiState, vm: LauncherViewModel, onFinish: ()
     val next = { if (step < STEPS - 1) step++ else onFinish() }
     BackHandler(enabled = step > 0) { step-- }
 
+    // The welcome in one gesture: the noise dims and the focus light comes on. It leaves with step 1.
+    var quiet by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(900); quiet = true }
+    val glow by animateFloatAsState(if (step == 0 && quiet) 0.24f else 0f, tween(1800), label = "glow")
+
     Column(
         Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .stableStatusBarsPadding()
-            .padding(top = 28.dp),
+            .drawBehind {
+                drawRect(
+                    Brush.radialGradient(
+                        listOf(FocusWarm.copy(alpha = glow), Color.Transparent),
+                        center = Offset(size.width / 2f, 0f),
+                        radius = size.height * 0.6f,
+                    )
+                )
+            }
+            .stableStatusBarsPadding(),
     ) {
+        StepHeader(step, onClose = if (step < STEPS - 1) onFinish else null)
+        val pauseTag = stringResource(R.string.onboarding_dist_tag)
         Column(Modifier.weight(1f).fillMaxWidth()) {
             when (step) {
-                0 -> WelcomeStep()
+                0 -> WelcomeStep(state.visibleApps.map { it.originalLabel }, quiet)
                 1 -> PickStep(
                     title = stringResource(R.string.onboarding_fav_title),
                     body = stringResource(R.string.onboarding_fav_body, MAX_FAVORITES),
                     state = state,
                     picked = favorites,
                     max = MAX_FAVORITES,
+                    tag = { (favorites.indexOf(it) + 1).toString() },
                     onPicked = { favorites = it },
                 )
                 2 -> PickStep(
@@ -99,17 +122,16 @@ fun OnboardingScreen(state: LauncherUiState, vm: LauncherViewModel, onFinish: ()
                     state = state,
                     picked = distractions,
                     max = null,
+                    tag = { pauseTag },
+                    tagColor = FocusWarm,
                     onPicked = { distractions = it },
                 )
                 else -> PermissionsStep(vm)
             }
         }
 
-        // Footer: the action names what it does, Skip moves on without saving the step.
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 28.dp).padding(top = 12.dp, bottom = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
+        // Footer: one action that says what it takes with it. With nothing picked it just moves on.
+        Column(Modifier.fillMaxWidth().padding(horizontal = 28.dp).padding(top = 12.dp, bottom = 28.dp)) {
             val label = when (step) {
                 1 -> if (favorites.isEmpty()) stringResource(R.string.onboarding_next)
                      else stringResource(R.string.onboarding_next_n, favorites.size)
@@ -125,25 +147,88 @@ fun OnboardingScreen(state: LauncherUiState, vm: LauncherViewModel, onFinish: ()
                 }
                 next()
             }
-            Box(Modifier.height(48.dp), contentAlignment = Alignment.Center) {
-                if (step < STEPS - 1) BlockQuietAction(stringResource(R.string.onboarding_skip)) { next() }
-            }
-            StepDots(step, STEPS)
         }
     }
 }
 
+/** "1 / 4" and the way out. [onClose] null (last step) leaves only the count. */
 @Composable
-private fun ColumnScope.WelcomeStep() {
-    Spacer(Modifier.weight(1f))
-    FocusOrbArt(Modifier.fillMaxWidth().height(180.dp))
-    Spacer(Modifier.height(28.dp))
-    StepTitle(stringResource(R.string.onboarding_p1_title))
-    StepBody(stringResource(R.string.onboarding_welcome_body))
-    Spacer(Modifier.weight(1.4f))
+private fun StepHeader(step: Int, onClose: (() -> Unit)?) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 28.dp, end = 12.dp, top = 4.dp).height(48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            "${step + 1} / $STEPS",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.secondary,
+            modifier = Modifier.weight(1f),
+        )
+        if (onClose != null) {
+            CloseButton(stringResource(R.string.onboarding_skip), onClose)
+        }
+    }
 }
 
-/** A title, one line of why, and a checklist of apps (ranked by use, or socials first by name). */
+/**
+ * The phone's own noise: every installed app's name as one wall of text, which goes quiet under the
+ * title. It's the user's phone, not an illustration, and it's what Foco does.
+ */
+@Composable
+private fun ColumnScope.WelcomeStep(names: List<String>, quiet: Boolean) {
+    val noise by animateFloatAsState(if (quiet) 0.13f else 0.75f, tween(1800), label = "noise")
+    val wall = remember(names) { names.shuffled(Random(7)).take(80).joinToString("   ") }
+    Text(
+        wall,
+        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Light, lineHeight = 38.sp),
+        color = MaterialTheme.colorScheme.onBackground,
+        overflow = TextOverflow.Clip,
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxWidth()
+            .clipToBounds()
+            .graphicsLayer { alpha = noise }
+            .clearAndSetSemantics {}
+            .padding(horizontal = 28.dp),
+    )
+    Spacer(Modifier.height(28.dp))
+    StepTitle(stringResource(R.string.onboarding_p1_title))
+    Spacer(Modifier.height(24.dp))
+}
+
+/**
+ * An app name set like on the home. Picked = lit, with a [tag] saying what that means (its place on
+ * the home, or that it gets a pause), so the state never rests on brightness alone.
+ */
+@Composable
+private fun PickRow(label: String, on: Boolean, tag: String?, tagColor: Color, enabled: Boolean, onToggle: () -> Unit) {
+    val color by animateColorAsState(
+        if (on) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.secondary,
+        label = "pick",
+    )
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .alpha(if (enabled) 1f else 0.4f)
+            .toggleable(on, interactionSource = null, indication = null, enabled = enabled, role = Role.Checkbox) { onToggle() }
+            .padding(horizontal = 28.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Light),
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (tag != null) {
+            Text(tag, style = MaterialTheme.typography.labelLarge, color = tagColor.takeOrElse { MaterialTheme.colorScheme.secondary })
+        }
+    }
+}
+
+/** A title, one line of why, and the apps to pick from (ranked by use, or socials first by name). */
 @Composable
 private fun ColumnScope.PickStep(
     title: String,
@@ -151,6 +236,8 @@ private fun ColumnScope.PickStep(
     state: LauncherUiState,
     picked: List<String>,
     max: Int?,
+    tag: (String) -> String,
+    tagColor: Color = Color.Unspecified,
     onPicked: (List<String>) -> Unit,
 ) {
     StepTitle(title)
@@ -160,7 +247,7 @@ private fun ColumnScope.PickStep(
     LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
         items(apps, key = { it.packageName }) { app ->
             val on = app.packageName in picked
-            CheckRow(app.originalLabel, on, enabled = on || max == null || picked.size < max) {
+            PickRow(app.originalLabel, on, if (on) tag(app.packageName) else null, tagColor, enabled = on || max == null || picked.size < max) {
                 onPicked(if (on) picked - app.packageName else picked + app.packageName)
             }
         }
@@ -261,56 +348,4 @@ private fun StepBody(text: String) {
         color = MaterialTheme.colorScheme.secondary,
         modifier = Modifier.padding(horizontal = 28.dp).padding(top = 10.dp),
     )
-}
-
-/** Progress: a dot per step, the current one stretched. */
-@Composable
-private fun StepDots(current: Int, total: Int) {
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-    ) {
-        repeat(total) { i ->
-            Box(
-                Modifier
-                    .size(width = if (i == current) 16.dp else 6.dp, height = 6.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(
-                        if (i == current) MaterialTheme.colorScheme.onBackground
-                        else MaterialTheme.colorScheme.outline
-                    ),
-            )
-        }
-    }
-}
-
-/** Welcome art: a single point of attention, with rings breathing outward from it. */
-@Composable
-private fun FocusOrbArt(modifier: Modifier) {
-    val onBg = MaterialTheme.colorScheme.onBackground
-    val t = rememberInfiniteTransition(label = "orb")
-    val ring by t.animateFloat(
-        0f, 1f,
-        infiniteRepeatable(tween(3600, easing = LinearEasing), RepeatMode.Restart),
-        label = "ring",
-    )
-    val core by t.animateFloat(
-        0.72f, 1f,
-        infiniteRepeatable(tween(2000, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "core",
-    )
-    Canvas(modifier) {
-        val c = center
-        val maxR = size.minDimension * 0.44f
-        for (i in 0..2) {
-            val p = (ring + i / 3f) % 1f
-            drawCircle(
-                color = onBg.copy(alpha = (1f - p) * 0.4f),
-                radius = maxR * p,
-                center = c,
-                style = Stroke(width = 1.5.dp.toPx()),
-            )
-        }
-        drawCircle(onBg, radius = 5.dp.toPx() * core, center = c)
-    }
 }

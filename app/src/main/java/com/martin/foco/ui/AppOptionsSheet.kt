@@ -64,6 +64,7 @@ fun AppOptionsSheet(
                 else -> stringResource(R.string.app_options_kicker)
             },
             title = app.displayLabel(settings.renames),
+            onClose = onDismiss,
         )
 
         MenuGroupLabel(stringResource(R.string.app_options_group_focus))

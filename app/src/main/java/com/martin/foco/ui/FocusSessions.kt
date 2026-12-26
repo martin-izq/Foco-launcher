@@ -1,6 +1,7 @@
 package com.martin.foco.ui
 
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.activity.compose.BackHandler
@@ -28,6 +29,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -68,21 +73,21 @@ fun FocusBlockDialog(
         kicker = stringResource(R.string.focus_kicker),
         appLabel = appLabel,
         onBack = onDismiss,
+        showClose = true,
     ) {
         if (focus != null) FocusPauseDetails(focus) else BlockBody(stringResource(R.string.focus_block_body))
-        PauseExits(onSeeFocus = onSeeFocus, onHome = onDismiss)
+        PauseExit(onSeeFocus)
     }
 }
 
 /**
- * The bottom half every firm pause shares: a ghost pill to the focus rules and a quiet way home, so
- * the screen is never a dead end with nothing under the message.
+ * The bottom every firm pause shares: a ghost pill to the focus rules, so the screen is never a dead
+ * end with nothing under the message. The way home is the ✕ on top.
  */
 @Composable
-fun ColumnScope.PauseExits(onSeeFocus: () -> Unit, onHome: () -> Unit) {
+fun ColumnScope.PauseExit(onSeeFocus: () -> Unit) {
     Spacer(Modifier.weight(1f))
     BlockPrimaryAction(stringResource(R.string.block_see_focus), onClick = onSeeFocus)
-    BlockQuietAction(stringResource(R.string.block_go_home), onClick = onHome)
 }
 
 /**
@@ -143,9 +148,9 @@ fun focusName(focus: FocusNow): String = when {
     else -> stringResource(R.string.focus_session_named, focus.sessionName)
 }
 
-/** Thin track with the warm arc of what's left of the focus, [fraction] from 12 o'clock. */
+/** Thin track with the warm arc of what's left (of a focus, or of a pause), [fraction] from 12 o'clock. */
 @Composable
-private fun FocusRing(fraction: Float, content: @Composable ColumnScope.() -> Unit) {
+fun FocusRing(fraction: Float, content: @Composable ColumnScope.() -> Unit) {
     val track = MaterialTheme.colorScheme.outline
     Box(
         Modifier
@@ -198,16 +203,17 @@ fun FocusControlScreen(
         kicker = stringResource(R.string.focus_control_kicker),
         appLabel = stringResource(R.string.focus_control_active),
         onBack = onDismiss,
+        showClose = true,
+        closeLabel = stringResource(R.string.focus_keep),
     ) {
         if (focus != null) FocusPauseDetails(focus)
         else if (untilLabel != null) BlockBody(stringResource(R.string.focus_locked_msg, untilLabel))
         if (locked) {
             // Strict mode: locked until it ends — no exit, but it says until when, and where to look.
-            PauseExits(onSeeFocus = onSeeFocus, onHome = onDismiss)
+            PauseExit(onSeeFocus)
         } else {
             Spacer(Modifier.weight(1f))
-            BlockPrimaryAction(stringResource(R.string.focus_keep), onClick = onDismiss)
-            BlockQuietAction(stringResource(R.string.focus_end_early), onClick = onStop)
+            BlockPrimaryAction(stringResource(R.string.focus_end_early), onClick = onStop, quiet = true)
         }
     }
 }
@@ -217,6 +223,7 @@ fun FocusControlScreen(
  * page with a steady (not breathing) warm light, the session's name, the minutes and the end time
  * moving with the slider, and one filled "Start".
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FocusStartScreen(
     allowIndefinite: Boolean,
@@ -227,12 +234,17 @@ private fun FocusStartScreen(
 ) {
     BackHandler(onBack = onDismiss)
     var mins by remember { mutableIntStateOf(30) }
+    // 0 = no end time. Strict mode needs one, so there the scale starts at 5.
+    val min = if (allowIndefinite) 0 else 5
+    val open = mins == 0
+    val focusManager = LocalFocusManager.current
+    val typing = WindowInsets.isImeVisible
     val until = clockLabel(System.currentTimeMillis() + mins * 60_000L)
     Column(
         Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .clickableText {}
+            .clickableText { focusManager.clearFocus() }
             .drawBehind {
                 drawRect(
                     Brush.radialGradient(
@@ -246,6 +258,7 @@ private fun FocusStartScreen(
                 )
             }
             .systemBarsPadding()
+            .imePadding()
             .padding(horizontal = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -262,32 +275,40 @@ private fun FocusStartScreen(
             color = MaterialTheme.colorScheme.onBackground,
         )
         Text(
-            stringResource(R.string.focus_start_until, until),
+            if (open) stringResource(R.string.focus_dur_until_off) else stringResource(R.string.focus_start_until, until),
             style = MaterialTheme.typography.titleMedium,
             color = FocusWarm,
             modifier = Modifier.padding(top = 8.dp),
         )
         Spacer(Modifier.weight(1f))
-        Text(
-            mins.toString(),
+        NumberInput(
+            mins, min..120, { mins = it },
             style = MaterialTheme.typography.displayLarge.copy(fontSize = 88.sp, fontWeight = FontWeight.Light),
             color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.fillMaxWidth(),
+            format = { if (it == 0) "—" else it.toString() },
         )
+        Spacer(Modifier.height(6.dp))
         Text(
-            stringResource(R.string.focus_min_label).uppercase(Locale.getDefault()),
+            stringResource(if (open) R.string.focus_no_end_short else R.string.focus_min_label).uppercase(Locale.getDefault()),
             style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 3.sp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(28.dp))
         Box(Modifier.width(240.dp)) {
-            MinimalSlider(mins, 5, 120) { mins = it }
+            MinimalSlider(mins, min, 120) { mins = it }
         }
         Spacer(Modifier.weight(1f))
-        FilledPill(stringResource(R.string.focus_start_button), Modifier.fillMaxWidth()) { onStart(mins) }
-        if (allowIndefinite) BlockQuietAction(stringResource(R.string.focus_dur_until_off)) { onStart(null) }
-        if (resumeLabel != null) BlockQuietAction(resumeLabel, onClick = onResume)
-        BlockQuietAction(stringResource(R.string.block_not_now), onClick = onDismiss)
-        Spacer(Modifier.height(20.dp))
+        FilledPill(stringResource(R.string.focus_start_button), Modifier.fillMaxWidth()) { onStart(mins.takeIf { it > 0 }) }
+        // The keypad takes half the screen: while typing only the number and Start stay.
+        if (resumeLabel != null && !typing) {
+            Spacer(Modifier.height(12.dp))
+            BlockPrimaryAction(resumeLabel, onClick = onResume, quiet = true)
+        }
+        Spacer(Modifier.height(28.dp))
+    }
+    Box(Modifier.fillMaxSize().systemBarsPadding().padding(top = 4.dp, end = 12.dp), contentAlignment = Alignment.TopEnd) {
+        CloseButton(stringResource(R.string.block_not_now), onDismiss)
     }
 }
 
@@ -307,7 +328,7 @@ fun FocusSessionEditorDialog(
     val valid = end > start && days.isNotEmpty()
 
     MinimalDialog(onDismiss) {
-        DialogTitle(stringResource(R.string.focus_session_edit))
+        DialogTitle(stringResource(R.string.focus_session_edit), onDismiss)
         Spacer(Modifier.height(16.dp))
         MinimalTextField(name, { name = it.take(24) }, stringResource(R.string.focus_session_name_label), Modifier.fillMaxWidth())
         Spacer(Modifier.height(18.dp))
@@ -327,7 +348,6 @@ fun FocusSessionEditorDialog(
         }
         DialogActions {
             if (!isNew) DialogButton(stringResource(R.string.common_remove), destructive = true, onClick = onDelete)
-            DialogButton(stringResource(R.string.common_cancel), emphasized = false, onClick = onDismiss)
             DialogButton(
                 stringResource(R.string.common_save),
                 enabled = valid,
@@ -347,7 +367,7 @@ fun focusSessionLabel(session: FocusSession): String {
     return "$prefix${minuteOfDayLabel(session.start)}–${minuteOfDayLabel(session.end)}  ·  $days"
 }
 
-/** Start/end time as two spin wheels (hour + 5-min steps) under a small label. */
+/** Start/end time as two spin wheels (hour + 5-min steps) under a small label; a tap types it. */
 @Composable
 private fun TimeWheel(label: String, value: Int, onChange: (Int) -> Unit) {
     val hour = value / 60
@@ -360,14 +380,14 @@ private fun TimeWheel(label: String, value: Int, onChange: (Int) -> Unit) {
         )
         Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            WheelPicker(24, hour, { h -> onChange(h * 60 + minute) }, { "%02d".format(it) }, Modifier.width(46.dp))
+            TypeableWheel(24, 1, hour, { h -> onChange(h * 60 + minute) }, Modifier.width(46.dp))
             Text(
                 ":",
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 2.dp),
             )
-            WheelPicker(12, minute / 5, { m -> onChange(hour * 60 + m * 5) }, { "%02d".format(it * 5) }, Modifier.width(46.dp))
+            TypeableWheel(60, 5, minute, { m -> onChange(hour * 60 + m) }, Modifier.width(46.dp))
         }
     }
 }

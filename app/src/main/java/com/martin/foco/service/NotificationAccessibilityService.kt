@@ -271,7 +271,7 @@ class NotificationAccessibilityService : AccessibilityService() {
         FocusGuard.showingFor = pkg
         runCatching {
             startActivity(
-                BlockActivity.warningIntent(this, pkg, label(pkg), minutes, s.amoledDark, s.accentColor)
+                BlockActivity.warningIntent(this, pkg, label(pkg), minutes, s.appLimits[pkg] ?: 0, s.amoledDark, s.accentColor)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         }.onFailure { FocusGuard.showingFor = null }

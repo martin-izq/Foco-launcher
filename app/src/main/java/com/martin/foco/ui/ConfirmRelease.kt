@@ -115,9 +115,8 @@ fun ReleaseGateHost(gate: ReleaseGate) {
  * [BlockScreen] scaffold and the same [BlockReveal] choreography, so there's nothing new to learn:
  * the user has already met this screen on the way into an app.
  *
- * What swaps is who plays which part. The prominent action is now *keeping* the lock, and the quiet
- * one that only appears at zero is the change itself. Back cancels, like every other block screen,
- * which means the reflex gesture leaves the lock standing.
+ * The ✕ and back keep the lock, so the reflex gesture leaves it standing; the change itself is the
+ * quiet button that only appears at zero.
  */
 @Composable
 fun ConfirmReleaseScreen(
@@ -131,13 +130,13 @@ fun ConfirmReleaseScreen(
         kicker = copy.kicker,
         appLabel = copy.title,
         onBack = onDismiss,
+        showClose = true,
+        closeLabel = copy.keep,
     ) {
         BlockBody(copy.body)
-        BlockBody(stringResource(R.string.release_hint), topPadding = 18)
         BlockReveal(
             remaining = remaining,
-            keepText = copy.keep,
-            onKeep = onDismiss,
+            total = RELEASE_WAIT_SECONDS,
             escapeText = copy.release,
             onEscape = onConfirm,
         )
@@ -148,7 +147,7 @@ private class ReleaseCopy(
     val kicker: String,
     val title: String,
     val body: String,
-    val keep: String,
+    val keep: String,   // what the ✕ does, for screen readers
     val release: String,
 )
 
@@ -191,7 +190,8 @@ private fun releaseCopy(action: ReleaseAction): ReleaseCopy = when (action) {
     is ReleaseAction.Enforce -> ReleaseCopy(
         kicker = stringResource(R.string.release_enforce_kicker),
         title = stringResource(R.string.settings_enforce_blocks),
-        body = pluralStringResource(
+        body = if (action.distractingCount == 0) stringResource(R.string.release_enforce_body_none)
+        else pluralStringResource(
             R.plurals.release_enforce_body,
             action.distractingCount,
             action.distractingCount,

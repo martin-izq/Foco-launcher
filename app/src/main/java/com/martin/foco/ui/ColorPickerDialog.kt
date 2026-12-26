@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -74,7 +73,7 @@ fun ColorPickerDialog(
     }
 
     MinimalDialog(onDismiss) {
-        DialogTitle(stringResource(R.string.color_picker_title))
+        DialogTitle(stringResource(R.string.color_picker_title), onDismiss)
         Spacer(Modifier.height(18.dp))
 
         // Saturation (x) × brightness (y) for the current hue.
@@ -166,7 +165,6 @@ fun ColorPickerDialog(
         }
 
         DialogActions {
-            DialogButton(stringResource(R.string.common_cancel), emphasized = false, onClick = onDismiss)
             DialogButton(stringResource(R.string.common_save)) { onConfirm(color); onDismiss() }
         }
     }
