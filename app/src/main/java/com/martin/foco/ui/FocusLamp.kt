@@ -16,12 +16,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -41,9 +37,12 @@ import com.martin.foco.ui.theme.FocusWarm
 /** How long the lamp has to be held to light up: long enough that a stray touch never starts a focus. */
 const val LAMP_HOLD_MS = 800
 
+/** Radius the light reaches when the hold completes; a fingertip covers about 30 dp. */
+private const val LAMP_BLOOM_DP = 96
+
 /**
  * The focus as a lamp at the top of the home: a dim ember at rest, lit while a focus runs. Holding
- * it fills a ring and turns it on ([onHold]); a tap opens the focus control ([onTap]). Letting go
+ * it makes the light grow until it turns on ([onHold]); a tap opens the focus control ([onTap]). Letting go
  * early does nothing. Once lit, holding does nothing either: ending early has its own 15 s pause,
  * and the lamp must not be a way around it.
  *
@@ -123,15 +122,21 @@ fun FocusLamp(
                         ),
                         radius = halo,
                     )
-                    drawCircle(lerp(FocusWarm, hot, on), radius = core, alpha = 0.4f + 0.6f * warmth)
-                    if (p > 0f && on == 0f) {
-                        val d = 34.dp.toPx()
-                        drawArc(
-                            FocusWarm, -90f, 360f * p, false,
-                            Offset(center.x - d / 2, center.y - d / 2), Size(d, d),
-                            style = Stroke(2.dp.toPx(), cap = StrokeCap.Round),
+                    // The held light grows well past the fingertip, which hides the lamp itself.
+                    if (p > 0f) {
+                        val bloom = core + (LAMP_BLOOM_DP.dp.toPx() - core) * p
+                        drawCircle(
+                            Brush.radialGradient(
+                                0f to FocusWarm.copy(alpha = 0.6f),
+                                0.8f to FocusWarm.copy(alpha = 0.32f),
+                                1f to Color.Transparent,
+                                center = center,
+                                radius = bloom,
+                            ),
+                            radius = bloom,
                         )
                     }
+                    drawCircle(lerp(FocusWarm, hot, on), radius = core, alpha = 0.4f + 0.6f * warmth)
                 },
         )
         // The slot stays when there's no label, so the clock doesn't jump when a focus starts.
