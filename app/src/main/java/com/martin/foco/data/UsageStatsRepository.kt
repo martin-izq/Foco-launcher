@@ -9,6 +9,7 @@ import android.os.Process
 import android.provider.Settings
 import java.util.Calendar
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 data class DayUsage(val label: String, val totalMs: Long)
 
@@ -40,6 +41,8 @@ class UsageStatsRepository(private val context: Context) {
         }
     }
 
+    private val pastDayTotals = ConcurrentHashMap<Long, Long>() // start of day -> foreground ms
+
     fun hasPermission(): Boolean {
         val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
         val mode = appOps.unsafeCheckOpNoThrow(
@@ -61,7 +64,7 @@ class UsageStatsRepository(private val context: Context) {
         // clipped to the requested range, so just after midnight it still reports the full previous
         // session (hours of usage, phantom unlocks). Pairing RESUMED/PAUSED events and clamping an
         // unmatched session to startOfDay keeps "today" honest right after the day rolls over.
-        val (perApp, unlocks) = todayStats(startOfDay, now)
+        val (perApp, unlocks) = dayStats(startOfDay, now)
         val total = perApp.values.sum()
 
         return UsageSnapshot(
@@ -75,19 +78,26 @@ class UsageStatsRepository(private val context: Context) {
 
     /**
      * Just today's foreground ms per package — the part of [snapshot] the focus guard needs. Skips
-     * the weekly aggregate (6 extra queries), so it's cheap enough to poll while an app is in use.
+     * the weekly chart (6 extra queries), so it's cheap enough to poll while an app is in use.
      */
     fun perAppToday(): Map<String, Long> {
         if (!hasPermission()) return emptyMap()
         val now = System.currentTimeMillis()
-        return todayStats(startOfDayMillis(now), now).first
+        return dayStats(startOfDayMillis(now), now).first
     }
 
     /** Foreground ms per package and unlock count for [start, end], computed from UsageEvents. */
     @Suppress("DEPRECATION") // MOVE_TO_* are API 21+; ACTIVITY_* equivalents are only API 29+.
-    private fun todayStats(start: Long, end: Long): Pair<Map<String, Long>, Int> {
+    private fun dayStats(start: Long, end: Long): Pair<Map<String, Long>, Int> {
         val totals = HashMap<String, Long>()
-        val resumeAt = HashMap<String, Long>() // pkg -> timestamp it last entered the foreground
+        // Tracked per activity, not per package: moving between two screens of one app can deliver
+        // the pauses late or twice, and a package is in use while any of its activities is.
+        val open = HashMap<String, MutableSet<String>>() // pkg -> its activities in the foreground
+        val since = HashMap<String, Long>()              // pkg -> when the first of them got there
+        val seen = HashSet<String>()                     // pkgs with an event already in the window
+        fun add(pkg: String, from: Long, to: Long) {
+            if (to > from) totals.merge(pkg, to - from) { a, b -> a + b }
+        }
         var unlocks = 0
         val events = usm.queryEvents(start, end)
         val e = UsageEvents.Event()
@@ -95,21 +105,32 @@ class UsageStatsRepository(private val context: Context) {
             events.getNextEvent(e)
             val pkg = e.packageName ?: continue
             if (pkg in excludedPackages && e.eventType != UsageEvents.Event.KEYGUARD_HIDDEN) continue
+            val activity = e.className.orEmpty()
             when (e.eventType) {
-                UsageEvents.Event.MOVE_TO_FOREGROUND -> resumeAt[pkg] = e.timeStamp
-                UsageEvents.Event.MOVE_TO_BACKGROUND -> {
-                    // No matching RESUMED means the app was already foregrounded before the window
-                    // (e.g. across midnight); count only from the window start.
-                    val from = resumeAt.remove(pkg) ?: start
-                    if (e.timeStamp > from) totals.merge(pkg, e.timeStamp - from) { a, b -> a + b }
+                UsageEvents.Event.MOVE_TO_FOREGROUND -> {
+                    val active = open.getOrPut(pkg) { mutableSetOf() }
+                    if (active.isEmpty()) since[pkg] = e.timeStamp
+                    active += activity
+                    seen += pkg
+                }
+                UsageEvents.Event.MOVE_TO_BACKGROUND, UsageEvents.Event.ACTIVITY_STOPPED -> {
+                    val active = open[pkg]
+                    if (active != null && active.remove(activity)) {
+                        if (active.isEmpty()) add(pkg, since.getValue(pkg), e.timeStamp)
+                    } else if (pkg !in seen && e.eventType == UsageEvents.Event.MOVE_TO_BACKGROUND) {
+                        // The package's first event of the window is a pause: it was already in the
+                        // foreground before it (e.g. across midnight), so count from the window
+                        // start. Any later unmatched pause is a repeat; counting it from the start
+                        // too used to add the whole day again.
+                        add(pkg, start, e.timeStamp)
+                    }
+                    seen += pkg
                 }
                 UsageEvents.Event.KEYGUARD_HIDDEN -> unlocks++
             }
         }
         // Whatever is still in the foreground at [end] counts up to now.
-        for ((pkg, from) in resumeAt) {
-            if (end > from) totals.merge(pkg, end - from) { a, b -> a + b }
-        }
+        for ((pkg, active) in open) if (active.isNotEmpty()) add(pkg, since.getValue(pkg), end)
         return totals.filterValues { it > 0L } to unlocks
     }
 
@@ -121,15 +142,16 @@ class UsageStatsRepository(private val context: Context) {
                 timeInMillis = now
                 add(Calendar.DAY_OF_YEAR, -offset)
             }
-            val dayStart = startOfDayMillis(cal.timeInMillis)
-            val dayEnd = (dayStart + 24L * 60 * 60 * 1000).coerceAtMost(now)
-            // Today reuses the precise event-based total; past full days use the cheaper aggregate.
-            val total = if (offset == 0) todayTotalMs
-            else usm.queryAndAggregateUsageStats(dayStart, dayEnd)
-                .values.filter { it.packageName !in excludedPackages }
-                .sumOf { it.totalTimeInForeground }
             // Localized short weekday name (e.g. "Mon" / "lun").
             val label = cal.getDisplayName(Calendar.DAY_OF_WEEK, Calendar.SHORT, locale).orEmpty()
+            val dayStart = startOfDayMillis(cal.timeInMillis)
+            // Every day is counted from its events: the system's daily aggregate isn't clipped to the
+            // day and reported impossible totals (37 h). A finished day never changes, so it's cached.
+            val total = if (offset == 0) todayTotalMs
+            else pastDayTotals.getOrPut(dayStart) {
+                val dayEnd = cal.apply { add(Calendar.DAY_OF_YEAR, 1) }.let { startOfDayMillis(it.timeInMillis) }
+                dayStats(dayStart, dayEnd).first.values.sum()
+            }
             out.add(DayUsage(label, total))
         }
         return out
