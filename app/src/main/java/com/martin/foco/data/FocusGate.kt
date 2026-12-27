@@ -59,6 +59,20 @@ fun LauncherSettings.focusNow(now: java.time.LocalDateTime): FocusNow? {
 }
 
 /**
+ * True if replacing [previous] with these settings would block anything less: what a backup import
+ * has to check, since it changes every lock at once. Same rule as each lock's own release pause.
+ */
+fun LauncherSettings.loosens(previous: LauncherSettings): Boolean =
+    !distracting.containsAll(previous.distracting) ||
+        previous.appLimits.any { (pkg, min) -> (appLimits[pkg] ?: Int.MAX_VALUE) > min } ||
+        previous.frictionEnabled && (!frictionEnabled || frictionSeconds < previous.frictionSeconds) ||
+        previous.enforceBlocks && !enforceBlocks ||
+        previous.strictFocus && !strictFocus ||
+        previous.focusSessions.any { old ->
+            old.enabled && focusSessions.none { it.enabled && !it.coversLessThan(old) }
+        }
+
+/**
  * Decides what happens when [pkg] is opened. Priority: active focus session (firm) → daily limit
  * (firm) → friction (soft). The limit branch needs a real [usedTodayMs] (usage permission).
  */

@@ -335,7 +335,7 @@ class SettingsRepository(private val context: Context) {
         p[Keys.FOCUS_SESSIONS] = Json.encodeToString(list)
     }
 
-    /** Starts (or, with 0, ends) a manual focus; the start is stamped alongside for the progress ring. */
+    /** Starts a manual focus (0 = with no end); the start is stamped alongside for the progress ring. */
     suspend fun startManualFocus(minutes: Int) = context.dataStore.edit {
         val now = System.currentTimeMillis()
         it[Keys.MANUAL_FOCUS_UNTIL] = if (minutes > 0) now + minutes * 60_000L else Long.MAX_VALUE
@@ -369,8 +369,7 @@ class SettingsRepository(private val context: Context) {
         p[Keys.LAST_FOCUS_MIN] = s.lastFocusMinutes.coerceIn(0, 120)
         p[Keys.SESSION_IDLE_MIN] = s.sessionIdleMinutes
         p[Keys.LIMIT_WARN_MIN] = s.limitWarnMinutes
-        p[Keys.MANUAL_FOCUS_UNTIL] = 0L   // don't restore transient focus state
-        p[Keys.FOCUS_SKIP_UNTIL] = 0L
+        // The running focus isn't part of a backup, and importing one must not end it either.
         p[Keys.SHOW_CLOCK] = s.showClock
         p[Keys.SHOW_DATE] = s.showDate
         p[Keys.SHOW_BATTERY] = s.showBattery

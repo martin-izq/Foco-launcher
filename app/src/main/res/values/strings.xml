@@ -100,6 +100,7 @@
     </plurals>
     <string name="focus_session_name_label">Name (optional)</string>
     <string name="limit_warn_body">You\'re close to today\'s limit here. When it runs out, this app is done for the day.</string>
+    <string name="limit_warn_paused">Time doesn\'t run while you\'re here.</string>
     <string name="limit_warn_leave">Leave now</string>
     <string name="limit_warn_continue">Keep using it</string>
     <string name="settings_focus_hint">During a session, distracting apps are greyed out and can\'t be opened. Outside sessions, a friction screen adds a pause.</string>
@@ -138,6 +139,9 @@
     <string name="focus_start_until">Until %1$s</string>
     <string name="focus_resume">Resume session</string>
     <string name="focus_end_early">End now</string>
+    <string name="release_import_body">This backup blocks less than what you have now: fewer distractions, limits or sessions.</string>
+    <string name="release_import_confirm">Import it anyway</string>
+    <string name="import_focus_running">A focus is running. This backup would loosen it: import it when it ends.</string>
     <string name="release_focus_kicker">End the focus</string>
     <string name="release_focus_body">Your distractions would open again before %1$s.</string>
     <string name="release_focus_confirm">End it anyway</string>

@@ -99,6 +99,7 @@
     </plurals>
     <string name="focus_session_name_label">Nombre (opcional)</string>
     <string name="limit_warn_body">Estás cerca de tu límite de hoy acá. Cuando se agote, esta app se termina por hoy.</string>
+    <string name="limit_warn_paused">Mientras estás acá, el tiempo no corre.</string>
     <string name="limit_warn_leave">Salir ahora</string>
     <string name="limit_warn_continue">Seguir usándola</string>
     <string name="settings_focus_hint">Durante una sesión, las apps distractoras se grisan y no se pueden abrir. Fuera de sesión, una pantalla de fricción agrega una pausa.</string>
@@ -137,6 +138,9 @@
     <string name="focus_start_until">Hasta las %1$s</string>
     <string name="focus_resume">Retomar sesión</string>
     <string name="focus_end_early">Terminar ahora</string>
+    <string name="release_import_body">Esta copia bloquea menos que lo que tenés ahora: menos distracciones, límites o sesiones.</string>
+    <string name="release_import_confirm">Importarla igual</string>
+    <string name="import_focus_running">Hay un foco en curso y esta copia lo aflojaría: importala cuando termine.</string>
     <string name="release_focus_kicker">Terminar el foco</string>
     <string name="release_focus_body">Tus distracciones volverían a abrirse antes de las %1$s.</string>
     <string name="release_focus_confirm">Terminarlo igual</string>

@@ -41,8 +41,8 @@ private val backupJson = Json { ignoreUnknownKeys = true }
 /** Everything a backup carries: preferences + placed widgets (entitlement is @Transient, never exported). */
 @Serializable
 data class BackupData(
-    val settings: LauncherSettings = LauncherSettings(),
-    val widgets: List<WidgetPlacement> = emptyList(),
+    val settings: LauncherSettings,   // no default: any other JSON would pass for an empty backup and wipe everything
+    val widgets: List<WidgetPlacement>? = null,   // null = not in the file, leave the current ones
 )
 
 data class LauncherUiState(
@@ -171,21 +171,21 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         Json.encodeToString(BackupData(rawSettings.value, uiState.value.widgets))
 
     /**
-     * Restores a backup JSON. Accepts the new combined format ({settings, widgets}) and, for
-     * backward compatibility, an older bare-settings backup (which leaves widgets untouched).
-     * Returns false if it couldn't be parsed.
+     * Reads a backup JSON, or null if it isn't one. Accepts the combined format ({settings, widgets})
+     * and, for backward compatibility, an older bare-settings backup (no widgets: they stay as they are).
      */
-    fun importSettings(json: String): Boolean {
-        runCatching { backupJson.decodeFromString<BackupData>(json) }.getOrNull()?.let { backup ->
-            viewModelScope.launch {
-                settingsRepo.importSettings(backup.settings)
-                widgetsRepo.replaceAll(backup.widgets)
-            }
-            return true
+    fun parseBackup(json: String): BackupData? =
+        runCatching { backupJson.decodeFromString<BackupData>(json) }.getOrNull()
+            // Every field has a default here, so check it's really ours: "onboarded" is in every export.
+            ?: json.takeIf { "\"onboarded\"" in it }
+                ?.let { runCatching { backupJson.decodeFromString<LauncherSettings>(it) }.getOrNull() }
+                ?.let { BackupData(it) }
+
+    fun importBackup(backup: BackupData) {
+        viewModelScope.launch {
+            settingsRepo.importSettings(backup.settings)
+            backup.widgets?.let { widgetsRepo.replaceAll(it) }
         }
-        val legacy = runCatching { backupJson.decodeFromString<LauncherSettings>(json) }.getOrNull() ?: return false
-        viewModelScope.launch { settingsRepo.importSettings(legacy) }
-        return true
     }
 
     fun setShowClock(v: Boolean) { viewModelScope.launch { settingsRepo.setShowClock(v) } }

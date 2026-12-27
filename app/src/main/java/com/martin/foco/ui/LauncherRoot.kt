@@ -294,6 +294,9 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
         }
     }
 
+    // Same length as last time, both holding the lamp and in the start screen. Strict mode never
+    // starts an open-ended one.
+    val startMinutes = state.settings.lastFocusMinutes.let { if (it == 0 && state.settings.strictFocus) 30 else it }
     var holdingLamp by remember { mutableStateOf(false) }
     val lampProgress by animateFloatAsState(
         if (holdingLamp) 1f else 0f,
@@ -398,9 +401,7 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
                                 showFocusLamp = state.settings.showFocusOnHome,
                                 onFocusTap = { showFocusControl = true },
                                 onFocusHold = {
-                                    // Same length as last time. Strict mode never starts an open-ended one.
-                                    val last = state.settings.lastFocusMinutes
-                                    vm.startManualFocus(if (last == 0 && state.settings.strictFocus) 30 else last)
+                                    vm.startManualFocus(startMinutes)
                                 },
                                 onHomeShown = vm::countHomeOpen,
                                 onPickFavorites = { showPickFavorites = true },
@@ -508,6 +509,7 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
             TimeLimitDialog(
                 appLabel = app.displayLabel(state.settings.renames),
                 currentMinutes = current,
+                usedTodayMs = if (state.usage.hasPermission) state.usage.perAppToday[app.packageName] ?: 0L else null,
                 onSelect = { minutes ->
                     limitApp = null
                     if (current != null && (minutes == null || minutes > current)) {
@@ -554,6 +556,7 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
                 locked = focusLocked,
                 focus = state.settings.focusNow(nowTick),
                 onSeeFocus = openFocus,
+                startMinutes = startMinutes,
                 allowIndefinite = !state.settings.strictFocus,
                 resumeLabel = if (sessionSkipped && sessionNow != null) stringResource(R.string.focus_resume) else null,
                 untilLabel = fixedEnd,

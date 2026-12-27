@@ -181,6 +181,7 @@ fun FocusControlScreen(
     locked: Boolean,
     focus: FocusNow?,
     onSeeFocus: () -> Unit,
+    startMinutes: Int,
     allowIndefinite: Boolean,
     resumeLabel: String?,
     untilLabel: String?,
@@ -190,7 +191,7 @@ fun FocusControlScreen(
     onDismiss: () -> Unit,
 ) {
     if (!active) {
-        FocusStartScreen(allowIndefinite, resumeLabel, onStart, onResume, onDismiss)
+        FocusStartScreen(startMinutes, allowIndefinite, resumeLabel, onStart, onResume, onDismiss)
         return
     }
     BlockScreen(
@@ -220,6 +221,7 @@ fun FocusControlScreen(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FocusStartScreen(
+    startMinutes: Int,
     allowIndefinite: Boolean,
     resumeLabel: String?,
     onStart: (minutes: Int?) -> Unit,
@@ -227,9 +229,9 @@ private fun FocusStartScreen(
     onDismiss: () -> Unit,
 ) {
     BackHandler(onBack = onDismiss)
-    var mins by remember { mutableIntStateOf(30) }
     // 0 = no end time. Strict mode needs one, so there the scale starts at 5.
     val min = if (allowIndefinite) 0 else 5
+    var mins by remember { mutableIntStateOf(startMinutes.coerceIn(min, 120)) }
     val open = mins == 0
     val focusManager = LocalFocusManager.current
     val typing = WindowInsets.isImeVisible

@@ -62,6 +62,9 @@ sealed interface ReleaseAction {
 
     /** Ending a running focus before its end time ([until] HH:MM). Ending at the end never waits. */
     data class FocusEnd(val name: String, val until: String) : ReleaseAction
+
+    /** Importing a backup that blocks less than the current settings. */
+    data object Import : ReleaseAction
 }
 
 /**
@@ -233,5 +236,12 @@ private fun releaseCopy(action: ReleaseAction): ReleaseCopy = when (action) {
         body = stringResource(R.string.release_session_shorten_body),
         keep = stringResource(R.string.release_keep_as_is),
         release = stringResource(R.string.release_session_shorten_confirm),
+    )
+    ReleaseAction.Import -> ReleaseCopy(
+        kicker = stringResource(R.string.settings_section_backup),
+        title = stringResource(R.string.settings_backup_import),
+        body = stringResource(R.string.release_import_body),
+        keep = stringResource(R.string.release_keep_as_is),
+        release = stringResource(R.string.release_import_confirm),
     )
 }

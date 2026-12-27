@@ -1,5 +1,6 @@
 package com.martin.foco.ui
 
+import com.martin.foco.util.formatDuration
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,6 +35,7 @@ private const val LIMIT_MAX_MIN = 120
 fun TimeLimitDialog(
     appLabel: String,
     currentMinutes: Int?,
+    usedTodayMs: Long?,   // null = no usage access, nothing to show
     onSelect: (Int?) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -63,6 +65,15 @@ fun TimeLimitDialog(
             )
             Spacer(Modifier.height(24.dp))
             MinimalSlider(minutes, 0, LIMIT_MAX_MIN) { minutes = it }
+            // What to measure the choice against.
+            if (usedTodayMs != null) {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    stringResource(R.string.friction_used_today, formatDuration(usedTodayMs)),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         DialogActions {
             DialogButton(stringResource(R.string.common_done)) { onSelect(minutes.takeIf { it > 0 }) }
@@ -72,9 +83,9 @@ fun TimeLimitDialog(
 
 /**
  * Heads-up shortly before a daily limit runs out, so the cut isn't a surprise. Same scaffold as the
- * block it precedes, with the remaining minutes inside the ring, whose arc is the share of today's
- * limit still left — deliberately *not* a live countdown: the app is paused while this screen is up, so its usage isn't running down and a
- * ticking number would be lying. Leaving early is the prominent action; going back is the quiet one.
+ * block it precedes: what's been used today and what's left. No ring and no ticking number: the app
+ * is paused while this screen is up, so its time isn't running (the screen says so), and a ring
+ * standing still reads as a stuck countdown. Leaving early is the prominent action.
  */
 @Composable
 fun LimitWarningDialog(
@@ -91,21 +102,20 @@ fun LimitWarningDialog(
         showClose = true,
         closeLabel = stringResource(R.string.limit_warn_continue),
     ) {
-        BlockBody(stringResource(R.string.limit_warn_body))
+        BlockBody(stringResource(R.string.limit_used_of, (limitMinutes - remainingMinutes).coerceAtLeast(0), limitMinutes))
+        BlockBody(stringResource(R.string.limit_warn_body), topPadding = 18)
         Spacer(Modifier.weight(1f))
-        // Says "5 min", not a bare "5": a static lone number reads as a stuck countdown.
-        FocusRing((remainingMinutes.toFloat() / limitMinutes.coerceAtLeast(1)).coerceIn(0f, 1f)) {
-            Text(
-                "$remainingMinutes ${stringResource(R.string.focus_min_label)}",
-                style = MaterialTheme.typography.displayLarge.copy(fontSize = 36.sp, fontWeight = FontWeight.Light),
-                color = focusLight,
-            )
-            Text(
-                pluralStringResource(R.plurals.limit_warn_left, remainingMinutes),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        Text(
+            "$remainingMinutes ${stringResource(R.string.focus_min_label)}",
+            style = MaterialTheme.typography.displayLarge.copy(fontSize = 56.sp, fontWeight = FontWeight.Light),
+            color = focusLight,
+        )
+        Text(
+            pluralStringResource(R.plurals.limit_warn_left, remainingMinutes),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        BlockBody(stringResource(R.string.limit_warn_paused), topPadding = 18)
         Spacer(Modifier.weight(1f))
         BlockPrimaryAction(stringResource(R.string.limit_warn_leave), onClick = onLeave)
     }

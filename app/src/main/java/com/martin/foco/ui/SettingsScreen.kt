@@ -1,5 +1,7 @@
 package com.martin.foco.ui
 
+import com.martin.foco.data.focusNow
+import com.martin.foco.data.loosens
 import com.martin.foco.ui.theme.legibleOn
 import com.martin.foco.util.folded
 import android.content.Context
@@ -144,7 +146,17 @@ fun SettingsScreen(
     ) { uri ->
         uri?.let { u ->
             runCatching {
-                context.contentResolver.openInputStream(u)?.use { vm.importSettings(it.readBytes().decodeToString()) }
+                context.contentResolver.openInputStream(u)?.use { it.readBytes().decodeToString() }
+            }.getOrNull()?.let(vm::parseBackup)?.let { backup ->
+                val now = java.time.LocalDateTime.now()
+                when {
+                    !backup.settings.loosens(s) -> vm.importBackup(backup)
+                    // A running focus can't be loosened from here either, same as its distractions.
+                    s.focusNow(now) != null -> android.widget.Toast.makeText(
+                        context, context.getString(R.string.import_focus_running), android.widget.Toast.LENGTH_LONG,
+                    ).show()
+                    else -> gate.ask(ReleaseAction.Import) { vm.importBackup(backup) }
+                }
             }
         }
     }
