@@ -24,11 +24,10 @@ fun RenameDialog(
 ) {
     var text by remember(app.packageName) { mutableStateOf(currentName) }
     MinimalDialog(onDismiss) {
-        DialogTitle(stringResource(R.string.rename_title))
+        DialogTitle(stringResource(R.string.rename_title), onDismiss)
         Spacer(Modifier.height(16.dp))
         MinimalTextField(text, { text = it }, stringResource(R.string.rename_label), Modifier.fillMaxWidth())
         DialogActions {
-            DialogButton(stringResource(R.string.common_cancel), emphasized = false, onClick = onDismiss)
             DialogButton(stringResource(R.string.common_save), onClick = { onConfirm(text); onDismiss() })
         }
     }

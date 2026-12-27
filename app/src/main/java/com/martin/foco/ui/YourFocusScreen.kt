@@ -1,24 +1,23 @@
 package com.martin.foco.ui
 
+import com.martin.foco.util.formatTimeLeft
+import com.martin.foco.util.folded
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,9 +36,7 @@ import com.martin.foco.data.FocusSession
 import com.martin.foco.data.LauncherSettings
 import com.martin.foco.data.focusNow
 import com.martin.foco.data.minuteOfDayLabel
-import com.martin.foco.ui.theme.FocusWarm
-import com.martin.foco.util.formatDuration
-import kotlinx.coroutines.delay
+import com.martin.foco.ui.theme.focusLight
 import java.time.DayOfWeek
 import java.time.LocalDateTime
 import java.time.format.TextStyle
@@ -63,13 +60,7 @@ fun YourFocusScreen(
     onMoreRules: () -> Unit,
 ) {
     val s = state.settings
-    var now by remember { mutableStateOf(LocalDateTime.now()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(30_000)
-            now = LocalDateTime.now()
-        }
-    }
+    val now = rememberNow(s.manualFocusUntil)
     var editorSession by remember { mutableStateOf<FocusSession?>(null) }
     var editorIsNew by remember { mutableStateOf(false) }
     var showAdd by remember { mutableStateOf(false) }
@@ -81,7 +72,7 @@ fun YourFocusScreen(
         val focusActive = s.focusNow(now) != null
         val apps = state.allApps
             .filter { it.packageName in s.distracting || it.packageName in s.appLimits }
-            .sortedBy { it.originalLabel.lowercase() }
+            .sortedBy { it.originalLabel.folded() }
         Group(stringResource(R.string.your_focus_distractions, apps.size)) {
             if (apps.isEmpty()) {
                 Text(
@@ -107,18 +98,28 @@ fun YourFocusScreen(
                     },
                 )
             }
+            Text(
+                stringResource(R.string.your_focus_add_row),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.clickableText { showAdd = true }.padding(vertical = 10.dp),
+            )
         }
 
         Group(stringResource(R.string.your_focus_sessions, s.focusSessions.size)) {
             s.focusSessions.forEach { session ->
                 val label = focusSessionLabel(session)
+                // Strict mode: the session that's running can't be edited away to get out of it.
+                val locked = s.strictFocus && System.currentTimeMillis() >= s.focusSkipUntil &&
+                    session.isActiveAt(now.dayOfWeek.value, now.hour * 60 + now.minute)
                 SettingRow(
                     title = session.name.ifBlank { stringResource(R.string.focus_session_generic) },
-                    subtitle = sessionWhen(session),
-                    onClick = { editorSession = session; editorIsNew = false },
+                    subtitle = if (locked) stringResource(R.string.settings_strict_locked) else sessionWhen(session),
+                    onClick = if (locked) null else { { editorSession = session; editorIsNew = false } },
                     trailing = {
                         Switch(
                             checked = session.enabled,
+                            enabled = !locked,
                             onCheckedChange = { on ->
                                 if (on) vm.upsertFocusSession(session.copy(enabled = true))
                                 else gate.ask(ReleaseAction.SessionOff(label)) {
@@ -154,11 +155,6 @@ fun YourFocusScreen(
                 subtitle = stringResource(R.string.your_focus_more_rules_desc),
                 onClick = onMoreRules,
             )
-        }
-
-        Spacer(Modifier.height(28.dp))
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            BlockPrimaryAction(stringResource(R.string.your_focus_add_distractions), onClick = { showAdd = true })
         }
     }
 
@@ -214,7 +210,7 @@ private fun NowCard(s: LauncherSettings, now: LocalDateTime, onFocusControl: () 
         Text(
             stringResource(R.string.your_focus_now).uppercase(),
             style = MaterialTheme.typography.labelMedium,
-            color = if (focus != null) FocusWarm else MaterialTheme.colorScheme.secondary,
+            color = if (focus != null) focusLight else MaterialTheme.colorScheme.secondary,
         )
         if (focus != null) {
             Text(
@@ -229,12 +225,12 @@ private fun NowCard(s: LauncherSettings, now: LocalDateTime, onFocusControl: () 
                     Modifier.padding(top = 10.dp).fillMaxWidth().height(4.dp)
                         .clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.outline),
                 ) {
-                    Box(Modifier.fillMaxWidth(1f - left).height(4.dp).clip(RoundedCornerShape(50)).background(FocusWarm))
+                    Box(Modifier.fillMaxWidth(1f - left).height(4.dp).clip(RoundedCornerShape(50)).background(focusLight))
                 }
             }
             val name = focusName(focus)
             Text(
-                focus.endMs?.let { stringResource(R.string.your_focus_left, formatDuration(it - nowMs), name) } ?: name,
+                focus.endMs?.let { stringResource(R.string.your_focus_left, formatTimeLeft(it - nowMs), name) } ?: name,
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier.padding(top = 8.dp),
@@ -301,12 +297,12 @@ fun rankForDistraction(apps: List<AppInfo>, state: LauncherUiState): List<AppInf
     if (state.usage.hasPermission) {
         apps.sortedWith(
             compareByDescending<AppInfo> { state.usage.perAppToday[it.packageName] ?: 0L }
-                .thenBy { it.originalLabel.lowercase() }
+                .thenBy { it.originalLabel.folded() }
         )
     } else {
         apps.sortedWith(
             compareByDescending<AppInfo> { it.packageName in LIKELY_DISTRACTIONS }
-                .thenBy { it.originalLabel.lowercase() }
+                .thenBy { it.originalLabel.folded() }
         )
     }
 
@@ -324,22 +320,24 @@ fun AppChecklistDialog(
     max: Int? = null,
 ) {
     var picked by remember { mutableStateOf(listOf<String>()) }
-    MinimalMenuList(onDismiss) {
-        item { MenuHeader(kicker = stringResource(R.string.your_focus_title), title = title) }
+    MinimalMenuList(
+        onDismiss,
+        footer = {
+            Box(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
+                DialogActions {
+                    DialogButton(confirmText(picked.size), enabled = picked.isNotEmpty()) {
+                        onConfirm(picked)
+                        onDismiss()
+                    }
+                }
+            }
+        },
+    ) {
+        item { MenuHeader(kicker = stringResource(R.string.your_focus_title), title = title, onClose = onDismiss) }
         items(apps, key = { it.packageName }) { app ->
             val on = app.packageName in picked
             CheckRow(app.originalLabel, on, enabled = on || max == null || picked.size < max) {
                 picked = if (on) picked - app.packageName else picked + app.packageName
-            }
-        }
-        item {
-            DialogActions {
-                DialogButton(stringResource(R.string.common_cancel), emphasized = false, onClick = onDismiss)
-                DialogButton(confirmText(picked.size), enabled = picked.isNotEmpty()) {
-                    onConfirm(picked)
-                    onDismiss()
-                }
-                Spacer(Modifier.width(16.dp))
             }
         }
     }

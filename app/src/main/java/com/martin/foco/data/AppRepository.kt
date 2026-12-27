@@ -1,5 +1,6 @@
 package com.martin.foco.data
 
+import com.martin.foco.util.folded
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -25,7 +26,7 @@ class AppRepository(private val context: Context) {
             }
             .filter { it.packageName != context.packageName } // don't list ourselves
             .distinctBy { it.packageName }
-            .sortedBy { it.originalLabel.lowercase() }
+            .sortedBy { it.originalLabel.folded() }
             .toList()
     }
 

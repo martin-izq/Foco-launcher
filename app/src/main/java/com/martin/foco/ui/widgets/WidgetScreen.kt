@@ -250,9 +250,8 @@ fun WidgetScreen(
 
     removeTarget?.let { id ->
         MinimalDialog(onDismiss = { removeTarget = null }) {
-            DialogTitle(stringResource(R.string.widgets_remove_title))
+            DialogTitle(stringResource(R.string.widgets_remove_title)) { removeTarget = null }
             DialogActions {
-                DialogButton(stringResource(R.string.common_cancel), emphasized = false) { removeTarget = null }
                 DialogButton(stringResource(R.string.common_remove), destructive = true) {
                     onRemoveWidget(id)
                     removeTarget = null

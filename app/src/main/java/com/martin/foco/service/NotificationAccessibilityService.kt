@@ -1,5 +1,8 @@
 package com.martin.foco.service
 
+import com.martin.foco.data.gated
+import com.martin.foco.data.focusNow
+import com.martin.foco.util.setDnd
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.content.Intent
@@ -44,8 +47,8 @@ class NotificationAccessibilityService : AccessibilityService() {
     @Volatile private var settings: LauncherSettings? = null
     @Volatile private var usageToday: Map<String, Long> = emptyMap()
     @Volatile private var currentApp: String? = null
-    // Watches the foreground app's daily limit while it's being used; null when it has none.
-    @Volatile private var limitWatch: Job? = null
+    // Watches the foreground app for a focus starting or its daily limit; null when it has no rule.
+    @Volatile private var watch: Job? = null
     // Whether a package is a real launchable app, cached — used to ignore system UI and transient
     // dialogs whose window-state events would otherwise look like app switches.
     private val launchable = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
@@ -53,8 +56,6 @@ class NotificationAccessibilityService : AccessibilityService() {
     // keyboard popping up is never leaving the app — but it would displace [currentApp] and make
     // the app's next internal screen look like a fresh open. Refreshed with the usage snapshot.
     @Volatile private var imePackages: Set<String> = emptySet()
-    // pkg -> epoch day on which the "limit almost up" heads-up was already shown (once per day).
-    private val warnedOn = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     private val power by lazy { getSystemService(Context.POWER_SERVICE) as PowerManager }
     private val ime by lazy { getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager }
@@ -64,14 +65,19 @@ class NotificationAccessibilityService : AccessibilityService() {
         instance = this
         // Keep a live copy of settings and a periodically-refreshed usage snapshot so the guard
         // can decide without touching disk on the (main-thread) event callback.
-        scope.launch { settingsRepo.settings.collect { settings = it } }
+        // Gated like the UI, so a pause over another app never wears a Full-only accent.
+        scope.launch { settingsRepo.settings.collect { settings = it.gated(it.pro) } }
         scope.launch {
             while (isActive) {
                 usageToday = runCatching { usageRepo.perAppToday() }.getOrDefault(emptyMap())
                 imePackages = runCatching {
                     ime.enabledInputMethodList.mapTo(mutableSetOf()) { it.packageName }
                 }.getOrDefault(emptySet())
-                delay(60_000)
+                // A focus also starts and ends while Foco isn't on screen: DND has to follow it here.
+                settings?.takeIf { it.dndInFocus }?.let { s ->
+                    setDnd(this@NotificationAccessibilityService, s.focusNow(LocalDateTime.now()) != null)
+                }
+                delay(60_000 - System.currentTimeMillis() % 60_000)   // on the minute, when sessions turn
             }
         }
     }
@@ -103,7 +109,7 @@ class NotificationAccessibilityService : AccessibilityService() {
             if (FocusGuard.showingFor == null) {
                 currentApp?.takeIf { it != packageName }?.let { FocusGuard.endSession(it) }
                 currentApp = pkg
-                stopLimitWatch()
+                stopWatch()
             }
             return
         }
@@ -124,9 +130,9 @@ class NotificationAccessibilityService : AccessibilityService() {
             if (newIsWatched) FocusGuard.endSession(prev) else FocusGuard.parkSession(prev, idleMs)
         }
         currentApp = pkg
-        // Keep an eye on the new app's daily limit for as long as it stays in front. Self-cancels
-        // if it has none, so this single call covers every path below (bridge, live session, allow).
-        restartLimitWatch(pkg)
+        // Keep an eye on the new app for as long as it stays in front. Self-cancels if it has no
+        // rule, so this single call covers every path below (bridge, live session, allow).
+        restartWatch(pkg)
 
         if (FocusGuard.showingFor != null) return          // a block is already on screen
         if (FocusGuard.consumeBridge(pkg)) {               // Foco/"open anyway" just opened this app
@@ -180,19 +186,21 @@ class NotificationAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Keep checking [pkg]'s daily limit for as long as it stays in front. Both choke points only
-     * look at the limit when an app *opens*, so without this a sitting that starts under the limit
-     * runs unbounded. Cancels any previous watch; a no-op for apps without a limit.
+     * Keep checking [pkg] for as long as it stays in front: a focus that starts, or its daily limit
+     * running out. The choke points only decide when an app *opens*, so without this a sitting that
+     * was allowed in runs unbounded. Cancels any previous watch; a no-op for apps with no rule.
      *
-     * Each tick re-reads the real usage instead of counting locally: [UsageStatsRepository] is the
-     * source of truth and stops accruing on its own when the app is paused. The delay shrinks as
-     * the limit approaches, so it polls rarely when there's plenty left and cuts within [MIN_POLL_MS].
+     * Usage is re-read on each tick instead of counted locally: [UsageStatsRepository] is the source
+     * of truth and stops accruing on its own when the app is paused. The delay shrinks as the limit
+     * approaches, so it polls rarely when there's plenty left and cuts within [MIN_POLL_MS].
      */
-    private fun restartLimitWatch(pkg: String) {
-        stopLimitWatch()
+    private fun restartWatch(pkg: String) {
+        stopWatch()
         val s = settings ?: return
-        if (!s.enforceBlocks || !s.appLimits.containsKey(pkg)) return
-        limitWatch = scope.launch {
+        if (!s.enforceBlocks || (pkg !in s.distracting && !s.appLimits.containsKey(pkg))) return
+        watch = scope.launch {
+            // Let the entry check that started this decide first, so the two never block twice.
+            delay(ENTRY_GRACE_MS)
             while (isActive && currentApp == pkg) {
                 // Don't count (or block) against a dark screen: the app is paused, so its usage
                 // isn't growing and a block would only pile up behind the keyguard.
@@ -207,34 +215,45 @@ class NotificationAccessibilityService : AccessibilityService() {
                 }
                 val live = settings ?: return@launch
                 if (!live.enforceBlocks) return@launch
-                val limitMin = live.appLimits[pkg] ?: return@launch   // limit cleared while in use
-                val used = runCatching { usageRepo.perAppToday() }.getOrNull()?.also { usageToday = it }
-                    ?: return@launch
-                val usedMs = used[pkg] ?: 0L
-                val remaining = limitMin * 60_000L - usedMs
-                if (remaining <= 0L) {
-                    fireLimitBlock(pkg, usedMs, limitMin)
+                val distracting = pkg in live.distracting
+                if (distracting && live.focusNow(LocalDateTime.now()) != null) {
+                    fireBlock(pkg, BlockDecision.FocusBlock)
                     return@launch
                 }
-                val warnMs = live.limitWarnMinutes * 60_000L
-                if (warnMs > 0L && remaining <= warnMs) warnOnce(pkg, remaining)
-                // Sleep until the next thing that must happen — the heads-up first, then the cut.
-                // Without aiming at the heads-up the tick can step straight over its window (a 1-min
-                // warning against a 60 s cap lands anywhere from 60 s to a few seconds before the
-                // block, which reads as "it never warned me").
-                val nextEvent = if (warnMs > 0L && remaining > warnMs) remaining - warnMs else remaining
-                delay(nextEvent.coerceIn(MIN_POLL_MS, MAX_POLL_MS))
+                val limitMin = live.appLimits[pkg]
+                if (!distracting && limitMin == null) return@launch   // rule cleared while in use
+                // Sessions start on the minute, so that's when to look again.
+                var next = if (distracting) 60_000 - System.currentTimeMillis() % 60_000 + 50 else MAX_POLL_MS
+                if (limitMin != null) {
+                    val used = runCatching { usageRepo.perAppToday() }.getOrNull()?.also { usageToday = it }
+                        ?: usageToday
+                    val usedMs = used[pkg] ?: 0L
+                    val remaining = limitMin * 60_000L - usedMs
+                    if (remaining <= 0L) {
+                        fireBlock(pkg, BlockDecision.LimitReached(usedMs, limitMin))
+                        return@launch
+                    }
+                    val warnMs = live.limitWarnMinutes * 60_000L
+                    if (warnMs > 0L && remaining <= warnMs) warnOnce(pkg, remaining)
+                    // Sleep until the next thing that must happen — the heads-up first, then the cut.
+                    // Without aiming at the heads-up the tick can step straight over its window (a 1-min
+                    // warning against a 60 s cap lands anywhere from 60 s to a few seconds before the
+                    // block, which reads as "it never warned me").
+                    val nextEvent = if (warnMs > 0L && remaining > warnMs) remaining - warnMs else remaining
+                    next = minOf(next, nextEvent.coerceIn(MIN_POLL_MS, MAX_POLL_MS))
+                }
+                delay(next)
             }
         }
     }
 
-    private fun stopLimitWatch() {
-        limitWatch?.cancel()
-        limitWatch = null
+    private fun stopWatch() {
+        watch?.cancel()
+        watch = null
     }
 
-    /** The limit ran out with the app in front: end the sitting and drop the firm block over it. */
-    private fun fireLimitBlock(pkg: String, usedMs: Long, limitMinutes: Int) {
+    /** A firm block came due with the app in front: end the sitting and drop the block over it. */
+    private fun fireBlock(pkg: String, decision: BlockDecision) {
         if (FocusGuard.showingFor != null) return
         val s = settings ?: return
         // Without this the sitting would still be alive on the way back in and the guard would wave
@@ -244,7 +263,7 @@ class NotificationAccessibilityService : AccessibilityService() {
         runCatching {
             startActivity(
                 BlockActivity.intent(
-                    this, pkg, label(pkg), BlockDecision.LimitReached(usedMs, limitMinutes),
+                    this, pkg, label(pkg), decision,
                     s.frictionSeconds, s.amoledDark, s.accentColor,
                     totalTodayMs = usageToday.values.sum(),
                 )
@@ -271,7 +290,7 @@ class NotificationAccessibilityService : AccessibilityService() {
         FocusGuard.showingFor = pkg
         runCatching {
             startActivity(
-                BlockActivity.warningIntent(this, pkg, label(pkg), minutes, s.amoledDark, s.accentColor)
+                BlockActivity.warningIntent(this, pkg, label(pkg), minutes, s.appLimits[pkg] ?: 0, s.amoledDark, s.accentColor)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         }.onFailure { FocusGuard.showingFor = null }
@@ -295,11 +314,17 @@ class NotificationAccessibilityService : AccessibilityService() {
     companion object {
         /** Bounds for the live limit check: it tightens to [MIN_POLL_MS] as the limit approaches. */
         private const val MIN_POLL_MS = 10_000L
+        private const val ENTRY_GRACE_MS = 1_000L
         private const val MAX_POLL_MS = 60_000L
         private const val SCREEN_OFF_POLL_MS = 30_000L
 
         @Volatile
         private var instance: NotificationAccessibilityService? = null
+
+        // pkg -> epoch day on which the "limit almost up" heads-up was already shown (once per day).
+        // Here and not in the instance: the system may reconnect the service at any time, and a new
+        // instance would warn again.
+        private val warnedOn = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
         /** True if the service is currently connected. */
         fun isActive(): Boolean = instance != null

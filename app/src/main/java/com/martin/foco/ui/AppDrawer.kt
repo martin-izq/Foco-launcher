@@ -1,5 +1,6 @@
 package com.martin.foco.ui
 
+import com.martin.foco.util.folded
 import androidx.compose.foundation.shape.RoundedCornerShape
 import kotlinx.coroutines.delay
 import android.app.SearchManager
@@ -94,7 +95,7 @@ fun AppDrawer(
     val filtered = remember(query, state.visibleApps) {
         if (query.isBlank()) state.visibleApps
         else state.visibleApps.filter {
-            it.originalLabel.contains(query.trim(), ignoreCase = true)
+            it.originalLabel.folded().contains(query.trim().folded())
         }
     }
 
@@ -102,7 +103,7 @@ fun AppDrawer(
     val letters = remember(filtered) {
         val map = LinkedHashMap<Char, Int>()
         filtered.forEachIndexed { i, app ->
-            val first = app.originalLabel.trim().firstOrNull()?.uppercaseChar()
+            val first = app.originalLabel.trim().folded().firstOrNull()?.uppercaseChar()
             val key = if (first != null && first.isLetter()) first else '#'
             if (key !in map) map[key] = i
         }

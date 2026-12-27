@@ -21,7 +21,7 @@ data class WidgetPlacement(
     val heightDp: Int = 0, // 0 = use the provider's default height
 )
 
-private val Context.widgetsDataStore: DataStore<Preferences> by preferencesDataStore(name = "launcher_widgets")
+private val Context.widgetsDataStore: DataStore<Preferences> by preferencesDataStore("launcher_widgets", resetIfCorrupt)
 
 /** Persists the list of placed widgets as JSON in DataStore. */
 class WidgetsRepository(private val context: Context) {

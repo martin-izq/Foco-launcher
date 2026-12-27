@@ -62,16 +62,18 @@ class BlockActivity : ComponentActivity() {
                             // Read straight from the store (not an extra) so the guard's intent stays as is.
                             val settings by remember { SettingsRepository(this@BlockActivity).settings }
                                 .collectAsState(initial = null)
-                            FocusBlockDialog(
+                            // Nothing until it's read, or the screen flashes without its end time.
+                            settings?.let { FocusBlockDialog(
                                 appLabel = label,
-                                focus = settings?.focusNow(LocalDateTime.now()),
+                                focus = it.focusNow(LocalDateTime.now()),
                                 onSeeFocus = { seeFocus() },
                                 onDismiss = { goHome() },
-                            )
+                            ) }
                         }
                         TYPE_WARNING -> LimitWarningDialog(
                             appLabel = label,
                             remainingMinutes = intent.getIntExtra(EXTRA_REMAINING, 1),
+                            limitMinutes = limit,
                             // Going back in is a legitimate continue: bridge it so the guard doesn't
                             // read the return as a fresh open and friction-pause it.
                             onContinue = { openAnyway(pkg) },
@@ -192,6 +194,7 @@ class BlockActivity : ComponentActivity() {
             pkg: String,
             label: String,
             remainingMinutes: Int,
+            limitMinutes: Int,
             amoled: Boolean,
             accent: Int,
         ): Intent = Intent(context, BlockActivity::class.java)
@@ -199,6 +202,7 @@ class BlockActivity : ComponentActivity() {
             .putExtra(EXTRA_LABEL, label)
             .putExtra(EXTRA_TYPE, TYPE_WARNING)
             .putExtra(EXTRA_REMAINING, remainingMinutes)
+            .putExtra(EXTRA_LIMIT, limitMinutes)
             .putExtra(EXTRA_AMOLED, amoled)
             .putExtra(EXTRA_ACCENT, accent)
 

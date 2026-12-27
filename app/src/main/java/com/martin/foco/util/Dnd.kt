@@ -12,10 +12,21 @@ private fun nm(context: Context) =
  */
 fun canControlDnd(context: Context): Boolean = nm(context).isNotificationPolicyAccessGranted
 
-/** Turns Do Not Disturb (priority-only) on or off. No-op without policy access. */
+/**
+ * Follows the focus with Do Not Disturb (priority-only). Acts once when a focus starts and once when
+ * it ends, however often it's called, and only undoes what it did itself: a DND the user already had
+ * on is never touched, and one they turn off mid-focus stays off. No-op without policy access.
+ */
+@Synchronized
 fun setDnd(context: Context, enabled: Boolean) {
     val manager = nm(context)
     if (!manager.isNotificationPolicyAccessGranted) return
+    val prefs = context.getSharedPreferences("dnd", Context.MODE_PRIVATE)
+    if (prefs.getBoolean("in_focus", false) == enabled) return
+    val ours = if (enabled) manager.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_ALL
+        else prefs.getBoolean("ours", false)
+    prefs.edit().putBoolean("in_focus", enabled).putBoolean("ours", ours && enabled).apply()
+    if (!ours) return
     runCatching {
         manager.setInterruptionFilter(
             if (enabled) NotificationManager.INTERRUPTION_FILTER_PRIORITY

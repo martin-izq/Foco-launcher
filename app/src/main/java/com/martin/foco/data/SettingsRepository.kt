@@ -1,5 +1,7 @@
 package com.martin.foco.data
 
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -18,7 +20,10 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "launcher_settings")
+/** An unreadable file starts over empty. Without this the home crashes on every launch, with no way out. */
+internal val resetIfCorrupt = ReplaceFileCorruptionHandler { emptyPreferences() }
+
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore("launcher_settings", resetIfCorrupt)
 
 /**
  * The Full ("Pro") entitlement, deliberately in its own store. Android's auto-backup excludes
@@ -26,7 +31,7 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
  * be restored onto another device — while excluding that file would throw away the user's settings
  * backup too. Kept apart, `res/xml/data_extraction_rules.xml` can drop just this one.
  */
-private val Context.entitlementStore: DataStore<Preferences> by preferencesDataStore(name = "entitlement")
+private val Context.entitlementStore: DataStore<Preferences> by preferencesDataStore("entitlement", resetIfCorrupt)
 
 /** Full launcher configuration state. */
 @Serializable
@@ -40,7 +45,8 @@ data class LauncherSettings(
     val manualFocusUntil: Long = 0L,   // epoch ms; focus forced ON while now < this (MAX = indefinite)
     val manualFocusStart: Long = 0L,   // epoch ms the manual focus began (progress ring); transient
     val focusSkipUntil: Long = 0L,      // epoch ms; scheduled sessions suppressed while now < this
-    val showFocusOnHome: Boolean = true, // quick focus chip on the home screen
+    val lastFocusMinutes: Int = 30,     // length of the last manual focus (0 = no end); what holding the lamp starts
+    val showFocusOnHome: Boolean = true, // focus lamp on the home screen
     val dndInFocus: Boolean = true,     // turn on Do Not Disturb during focus
     val strictFocus: Boolean = false,   // once started with a fixed time, focus can't be exited early
     val enforceBlocks: Boolean = true,  // enforce focus/limit/friction blocks system-wide (needs accessibility)
@@ -82,11 +88,11 @@ data class LauncherSettings(
     val onboarded: Boolean = false,
     // Full ("Pro") entitlement. Not part of a backup: it's an entitlement, not a preference.
     @Transient val pro: Boolean = false,
-    // Home gesture help line: shown for the first 7 days or 20 home opens. Device state, not backed up.
+    // Home gesture help line: shown for the first 3 home visits (7 days at most). Device state, not backed up.
     @Transient val gestureHintSince: Long = 0L,   // epoch ms of the first counted home open (0 = never)
     @Transient val gestureHintOpens: Int = 0,
 ) {
-    /** True while the home's gesture help line should still show (7 days or 20 opens, first wins). */
+    /** True while the home's gesture help line should still show (3 home visits or 7 days, first wins). */
     fun gestureHintActive(nowMs: Long): Boolean =
         gestureHintOpens < GESTURE_HINT_OPENS &&
             (gestureHintSince == 0L || nowMs - gestureHintSince < GESTURE_HINT_DAYS * 86_400_000L)
@@ -95,7 +101,7 @@ data class LauncherSettings(
         const val DIR_LEFT = 0
         const val DIR_RIGHT = 1
         const val DIR_UP = 2
-        const val GESTURE_HINT_OPENS = 20
+        const val GESTURE_HINT_OPENS = 3
         const val GESTURE_HINT_DAYS = 7
     }
 }
@@ -142,6 +148,7 @@ class SettingsRepository(private val context: Context) {
         val DND_IN_FOCUS = booleanPreferencesKey("dnd_in_focus")
         val STRICT_FOCUS = booleanPreferencesKey("strict_focus")
         val ENFORCE_BLOCKS = booleanPreferencesKey("enforce_blocks")
+        val LAST_FOCUS_MIN = intPreferencesKey("last_focus_min")
         val SESSION_IDLE_MIN = intPreferencesKey("session_idle_min")
         val LIMIT_WARN_MIN = intPreferencesKey("limit_warn_min")
         val SHOW_CLOCK = booleanPreferencesKey("show_clock")
@@ -225,6 +232,7 @@ class SettingsRepository(private val context: Context) {
             dndInFocus = p[Keys.DND_IN_FOCUS] ?: true,
             strictFocus = p[Keys.STRICT_FOCUS] ?: false,
             enforceBlocks = p[Keys.ENFORCE_BLOCKS] ?: true,
+            lastFocusMinutes = p[Keys.LAST_FOCUS_MIN] ?: 30,
             sessionIdleMinutes = p[Keys.SESSION_IDLE_MIN] ?: 5,
             limitWarnMinutes = p[Keys.LIMIT_WARN_MIN] ?: 1,
             showClock = p[Keys.SHOW_CLOCK] ?: true,
@@ -327,7 +335,13 @@ class SettingsRepository(private val context: Context) {
         p[Keys.FOCUS_SESSIONS] = Json.encodeToString(list)
     }
 
-    /** Starts (or, with 0, ends) a manual focus; the start is stamped alongside for the progress ring. */
+    /** Starts a manual focus (0 = with no end); the start is stamped alongside for the progress ring. */
+    suspend fun startManualFocus(minutes: Int) = context.dataStore.edit {
+        val now = System.currentTimeMillis()
+        it[Keys.MANUAL_FOCUS_UNTIL] = if (minutes > 0) now + minutes * 60_000L else Long.MAX_VALUE
+        it[Keys.MANUAL_FOCUS_START] = now
+        it[Keys.LAST_FOCUS_MIN] = minutes
+    }
     suspend fun setManualFocusUntil(v: Long) = context.dataStore.edit {
         it[Keys.MANUAL_FOCUS_UNTIL] = v
         it[Keys.MANUAL_FOCUS_START] = if (v > 0L) System.currentTimeMillis() else 0L
@@ -352,10 +366,10 @@ class SettingsRepository(private val context: Context) {
         p[Keys.DND_IN_FOCUS] = s.dndInFocus
         p[Keys.STRICT_FOCUS] = s.strictFocus
         p[Keys.ENFORCE_BLOCKS] = s.enforceBlocks
+        p[Keys.LAST_FOCUS_MIN] = s.lastFocusMinutes.coerceIn(0, 120)
         p[Keys.SESSION_IDLE_MIN] = s.sessionIdleMinutes
         p[Keys.LIMIT_WARN_MIN] = s.limitWarnMinutes
-        p[Keys.MANUAL_FOCUS_UNTIL] = 0L   // don't restore transient focus state
-        p[Keys.FOCUS_SKIP_UNTIL] = 0L
+        // The running focus isn't part of a backup, and importing one must not end it either.
         p[Keys.SHOW_CLOCK] = s.showClock
         p[Keys.SHOW_DATE] = s.showDate
         p[Keys.SHOW_BATTERY] = s.showBattery

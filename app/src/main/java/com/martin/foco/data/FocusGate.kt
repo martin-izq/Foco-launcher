@@ -25,6 +25,10 @@ fun LauncherSettings.focusActiveAt(nowMs: Long, weekday: Int, minuteOfDay: Int):
  * and blank for an unnamed session.
  */
 data class FocusNow(val startMs: Long?, val endMs: Long?, val sessionName: String?) {
+    /** True if it ends on [day] (false when it has no end). */
+    fun endsOn(day: java.time.LocalDate): Boolean = endMs != null &&
+        java.time.Instant.ofEpochMilli(endMs).atZone(java.time.ZoneId.systemDefault()).toLocalDate() == day
+
     /** Fraction of the focus still ahead (1 = just started), or null when it can't be drawn. */
     fun remainingFraction(nowMs: Long): Float? {
         if (startMs == null || endMs == null || endMs <= startMs) return null
@@ -32,24 +36,41 @@ data class FocusNow(val startMs: Long?, val endMs: Long?, val sessionName: Strin
     }
 }
 
-/** Describes the active focus at [now], scheduled first (it has a name and fixed hours), else manual. */
+/**
+ * Describes the active focus at [now]. When a manual focus and a session overlap it's the one that
+ * ends last: that's when the block really lifts.
+ */
 fun LauncherSettings.focusNow(now: java.time.LocalDateTime): FocusNow? {
     val nowMs = now.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
     fun todayAt(minute: Int) = now.toLocalDate().atTime(minute / 60, minute % 60)
         .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
     val session = focusSessions.firstOrNull { it.isActiveAt(now.dayOfWeek.value, now.hour * 60 + now.minute) }
-    if (session != null && nowMs >= focusSkipUntil) {
-        return FocusNow(todayAt(session.start), todayAt(session.end), session.name)
-    }
-    if (nowMs < manualFocusUntil) {
-        return FocusNow(
+    val scheduled = if (session != null && nowMs >= focusSkipUntil) {
+        FocusNow(todayAt(session.start), todayAt(session.end), session.name)
+    } else null
+    val manual = if (nowMs < manualFocusUntil) {
+        FocusNow(
             startMs = manualFocusStart.takeIf { it > 0L },
             endMs = manualFocusUntil.takeIf { it != Long.MAX_VALUE },
             sessionName = null,
         )
-    }
-    return null
+    } else null
+    return listOfNotNull(scheduled, manual).maxByOrNull { it.endMs ?: Long.MAX_VALUE }
 }
+
+/**
+ * True if replacing [previous] with these settings would block anything less: what a backup import
+ * has to check, since it changes every lock at once. Same rule as each lock's own release pause.
+ */
+fun LauncherSettings.loosens(previous: LauncherSettings): Boolean =
+    !distracting.containsAll(previous.distracting) ||
+        previous.appLimits.any { (pkg, min) -> (appLimits[pkg] ?: Int.MAX_VALUE) > min } ||
+        previous.frictionEnabled && (!frictionEnabled || frictionSeconds < previous.frictionSeconds) ||
+        previous.enforceBlocks && !enforceBlocks ||
+        previous.strictFocus && !strictFocus ||
+        previous.focusSessions.any { old ->
+            old.enabled && focusSessions.none { it.enabled && !it.coversLessThan(old) }
+        }
 
 /**
  * Decides what happens when [pkg] is opened. Priority: active focus session (firm) → daily limit

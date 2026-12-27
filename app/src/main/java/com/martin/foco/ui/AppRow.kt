@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import com.martin.foco.R
-import com.martin.foco.ui.theme.FocusWarm
+import com.martin.foco.ui.theme.focusLight
 
 /** A single text row for an app, with optional favorite star and long-press support. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -96,7 +96,7 @@ private fun InFocusTag() {
     Text(
         stringResource(R.string.app_in_focus_tag),
         style = MaterialTheme.typography.labelMedium,
-        color = FocusWarm.copy(alpha = 0.8f),
+        color = focusLight.copy(alpha = 0.8f),
         maxLines = 1,
     )
 }

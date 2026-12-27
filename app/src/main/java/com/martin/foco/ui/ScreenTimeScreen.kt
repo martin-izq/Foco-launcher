@@ -1,5 +1,6 @@
 package com.martin.foco.ui
 
+import androidx.compose.runtime.remember
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.background
@@ -32,13 +33,36 @@ import com.martin.foco.R
 import com.martin.foco.util.formatDuration
 import com.martin.foco.util.formatDurationShort
 
+/**
+ * Asks for usage access over the home, instead of an almost empty Screen time page. LauncherRoot
+ * swaps it for the real page as soon as the access is granted.
+ */
+@Composable
+fun UsageAccessDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    MinimalDialog(onDismiss) {
+        DialogTitle(stringResource(R.string.screentime_title), onDismiss)
+        Text(
+            stringResource(R.string.screentime_permission_rationale),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(22.dp))
+        FilledPill(stringResource(R.string.screentime_grant), Modifier.fillMaxWidth()) {
+            runCatching {
+                context.startActivity(
+                    Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }
+        }
+    }
+}
+
 @Composable
 fun ScreenTimeScreen(
     state: LauncherUiState,
     onBack: () -> Unit,
-    onOpenYourFocus: () -> Unit,
 ) {
-    val context = LocalContext.current
     val usage = state.usage
 
     Column(
@@ -49,32 +73,16 @@ fun ScreenTimeScreen(
     ) {
         ScreenHeader(stringResource(R.string.screentime_title), onBack)
 
-        if (!usage.hasPermission) {
-            Spacer(Modifier.height(24.dp))
-            Text(
-                stringResource(R.string.screentime_permission_rationale),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(16.dp))
-            FilledPill(stringResource(R.string.screentime_grant)) {
-                runCatching {
-                    context.startActivity(
-                        Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    )
-                }
-            }
-            return@Column
-        }
-
-        val ranking = usage.perAppToday.entries
+        val pm = LocalContext.current.packageManager
+        val ranking = remember(usage, state.allApps, state.settings.renames) { usage.perAppToday.entries
             .sortedByDescending { it.value }
             .map { (pkg, ms) ->
                 val label = state.allApps.firstOrNull { it.packageName == pkg }
-                    ?.displayLabel(state.settings.renames) ?: pkg
+                    ?.displayLabel(state.settings.renames)
+                    // Used but not in the app list (another launcher, Android Auto): its name, not its package.
+                    ?: runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
                 label to ms
-            }
+            } }
 
         LazyColumn(Modifier.fillMaxSize()) {
             item {
@@ -88,13 +96,6 @@ fun ScreenTimeScreen(
                     stringResource(R.string.screentime_today_unlocks, usage.unlocksToday),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.secondary,
-                )
-                // From "how much" to "what Foco does about it".
-                Text(
-                    stringResource(R.string.screentime_your_focus),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.padding(top = 12.dp).clickableText(onOpenYourFocus).padding(vertical = 6.dp),
                 )
 
                 Spacer(Modifier.height(24.dp))

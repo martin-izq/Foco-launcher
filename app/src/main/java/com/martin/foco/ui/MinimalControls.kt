@@ -39,6 +39,31 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
+import com.martin.foco.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.border
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
@@ -46,7 +71,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import com.martin.foco.ui.theme.FocusWarm
+import com.martin.foco.ui.theme.focusLight
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -134,27 +159,37 @@ fun MinimalMenu(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Un
 
 /**
  * Like [MinimalMenu] but for long, scrollable lists (widget / app pickers): a height-capped card
- * holding a LazyColumn. Put the [MenuHeader] as the first `item { }`.
+ * holding a LazyColumn. Put the [MenuHeader] as the first `item { }`. [footer] stays below the list,
+ * always visible: the confirm button must not wait at the end of a scroll.
  */
 @Composable
-fun MinimalMenuList(onDismiss: () -> Unit, content: LazyListScope.() -> Unit) {
+fun MinimalMenuList(
+    onDismiss: () -> Unit,
+    footer: (@Composable ColumnScope.() -> Unit)? = null,
+    content: LazyListScope.() -> Unit,
+) {
     Dialog(onDismissRequest = onDismiss) {
-        LazyColumn(
+        Column(
             Modifier
                 .fillMaxWidth()
                 .heightIn(max = 480.dp)
                 .clip(RoundedCornerShape(24.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-            contentPadding = PaddingValues(vertical = 12.dp),
-            content = content,
-        )
+        ) {
+            LazyColumn(
+                Modifier.fillMaxWidth().weight(1f, fill = false),
+                contentPadding = PaddingValues(vertical = 12.dp),
+                content = content,
+            )
+            footer?.invoke(this)
+        }
     }
 }
 
 /** Menu header: an uppercase tracked kicker over a title, echoing the settings section labels. */
 @Composable
-fun MenuHeader(kicker: String, title: String) {
-    Column(Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, top = 4.dp, bottom = 12.dp)) {
+fun MenuHeader(kicker: String, title: String, onClose: () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.weight(1f).padding(start = 28.dp, top = 4.dp, bottom = 12.dp)) {
         Text(
             kicker.uppercase(),
             style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.8.sp),
@@ -167,6 +202,7 @@ fun MenuHeader(kicker: String, title: String) {
             modifier = Modifier.padding(top = 3.dp),
         )
     }
+    CloseButton(stringResource(R.string.common_cancel), onClose, Modifier.padding(end = 12.dp))
 }
 
 /**
@@ -187,7 +223,7 @@ fun MenuItem(
     val tint = when {
         !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
         destructive -> MaterialTheme.colorScheme.error
-        accent -> FocusWarm
+        accent -> focusLight
         else -> MaterialTheme.colorScheme.onSurface
     }
     Row(
@@ -211,39 +247,39 @@ fun MenuItem(
             Text(
                 trailing,
                 style = MaterialTheme.typography.labelLarge,
-                color = if (accent) FocusWarm else MaterialTheme.colorScheme.secondary,
+                color = if (accent) focusLight else MaterialTheme.colorScheme.secondary,
             )
         }
     }
 }
 
 @Composable
-fun DialogTitle(text: String) {
-    Text(text, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+fun DialogTitle(text: String, onClose: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text,
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+        // Every popup cancels here, never with a button. The offset lines the glyph up with the edge.
+        CloseButton(stringResource(R.string.common_cancel), onClose, Modifier.offset(x = 16.dp))
+    }
 }
 
-@Composable
-fun DialogBody(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 10.dp),
-    )
-}
-
-/** Right-aligned action row for dialog buttons. */
+/** Right-aligned action row for dialog buttons; wraps when three don't fit or the font is large. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DialogActions(content: @Composable RowScope.() -> Unit) {
-    Row(
+    FlowRow(
         Modifier.fillMaxWidth().padding(top = 18.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
         content = content,
     )
 }
 
-/** Text button in the minimal style. */
+/** Compact pill: filled for the dialog's main action, outlined for the rest. */
 @Composable
 fun DialogButton(
     text: String,
@@ -252,19 +288,26 @@ fun DialogButton(
     destructive: Boolean = false,
     onClick: () -> Unit,
 ) {
+    val shape = RoundedCornerShape(50)
+    val filled = emphasized && !destructive
+    val scheme = MaterialTheme.colorScheme
     Text(
         text,
         style = MaterialTheme.typography.labelLarge,
         color = when {
-            !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-            destructive -> MaterialTheme.colorScheme.error
-            emphasized -> MaterialTheme.colorScheme.primary
-            else -> MaterialTheme.colorScheme.secondary
+            destructive -> scheme.error
+            filled -> scheme.background
+            else -> scheme.secondary
         },
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
+            .alpha(if (enabled) 1f else 0.35f)
+            .clip(shape)
+            .then(
+                if (filled) Modifier.background(scheme.onBackground)
+                else Modifier.border(1.dp, if (destructive) scheme.error.copy(alpha = 0.6f) else scheme.outline, shape)
+            )
             .then(if (enabled) Modifier.clickableText(onClick) else Modifier)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 14.dp, vertical = 11.dp),
     )
 }
 
@@ -316,6 +359,130 @@ fun MinimalSlider(
 }
 
 /**
+ * A number that is also its own input: looks like plain text, and tapping it brings up the numeric
+ * keypad with the value selected. Digits that would go over [range] are refused, so what's on
+ * screen is never more than what gets saved. [format] is how it reads while not being edited.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun NumberInput(
+    value: Int,
+    range: IntRange,
+    onChange: (Int) -> Unit,
+    style: TextStyle,
+    color: Color,
+    modifier: Modifier = Modifier,
+    autoFocus: Boolean = false,
+    underline: Boolean = true,
+    onDone: () -> Unit = {},
+    format: (Int) -> String = { it.toString() },
+) {
+    var field by remember { mutableStateOf(TextFieldValue(format(value))) }
+    var focused by remember { mutableStateOf(false) }
+    var reported by remember { mutableIntStateOf(value) }
+    val focusManager = LocalFocusManager.current
+    val requester = remember { FocusRequester() }
+    val line = if (focused) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline
+
+    LaunchedEffect(Unit) { if (autoFocus) requester.requestFocus() }
+    // Closing the keypad with back ends the edit too, instead of leaving the number selected.
+    val ime = WindowInsets.isImeVisible
+    var imeSeen by remember { mutableStateOf(false) }
+    LaunchedEffect(ime) {
+        if (ime) imeSeen = true
+        else if (imeSeen) {
+            imeSeen = false
+            if (focused) focusManager.clearFocus()
+        }
+    }
+    // Changed from outside (the slider): show it. Our own edits are already on screen.
+    LaunchedEffect(value) {
+        if (value != reported) {
+            reported = value
+            field = TextFieldValue(if (focused) value.toString() else format(value))
+        }
+    }
+    // In an effect so it lands after the tap that gave focus, which would place the cursor instead.
+    LaunchedEffect(focused) {
+        if (focused) value.toString().let { field = TextFieldValue(it, TextRange(0, it.length)) }
+    }
+    BasicTextField(
+        value = field,
+        onValueChange = { new ->
+            val digits = new.text.filter(Char::isDigit)
+            val n = digits.toIntOrNull()
+            if (digits.length <= range.last.toString().length && (n == null || n <= range.last)) {
+                field = new.copy(text = digits)
+                if (n != null) {
+                    reported = n.coerceAtLeast(range.first)
+                    onChange(reported)
+                }
+            }
+        },
+        singleLine = true,
+        textStyle = style.copy(color = color, textAlign = TextAlign.Center),
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+        modifier = modifier
+            .focusRequester(requester)
+            .onFocusChanged {
+                if (focused && !it.isFocused) {
+                    field = TextFieldValue(format(reported))
+                    onDone()
+                }
+                focused = it.isFocused
+            }
+            .then(
+                if (!underline) Modifier else Modifier.drawBehind {
+                    val w = 56.dp.toPx()
+                    drawRect(line, Offset((size.width - w) / 2f, size.height - 1.dp.toPx()), Size(w, 1.dp.toPx()))
+                }
+            ),
+    )
+}
+
+/**
+ * A [WheelPicker] from 0 to [total] - 1 whose value can also be typed: a tap swaps it for a
+ * [NumberInput] in place. It spins in steps of [coarse], unless the value typed falls between them.
+ */
+@Composable
+fun TypeableWheel(
+    total: Int,
+    coarse: Int,
+    value: Int,
+    onChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var typing by remember { mutableStateOf(false) }
+    fun stepFor(v: Int) = if (v % coarse == 0) coarse else 1
+    var step by remember { mutableIntStateOf(stepFor(value)) }
+    if (typing) {
+        Box(modifier.height(114.dp), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.fillMaxWidth().height(38.dp).clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+            )
+            NumberInput(
+                value, 0..(total - 1), onChange,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.fillMaxWidth(),
+                autoFocus = true,
+                underline = false,
+                onDone = { step = stepFor(value); typing = false },
+                format = { "%02d".format(it) },
+            )
+        }
+    } else {
+        WheelPicker(
+            total / step, value / step, { onChange(it * step) }, { "%02d".format(it * step) },
+            modifier.clickableText { typing = true },
+        )
+    }
+}
+
+/**
  * A minimal scroll wheel: a short vertical list that snaps, with the centered row highlighted
  * inside a soft window and neighbors fading out. Drag to spin, it settles on the nearest value.
  */
@@ -334,6 +501,10 @@ fun WheelPicker(
     val itemPx = with(density) { itemHeight.toPx() }
     val state = rememberLazyListState(selected.coerceIn(0, (count - 1).coerceAtLeast(0)))
     val fling = rememberSnapFlingBehavior(lazyListState = state)
+    // The effect below outlives recompositions: without these it would keep reporting through the
+    // first callback, undoing whatever the sibling wheel changed since.
+    val current by rememberUpdatedState(selected)
+    val report by rememberUpdatedState(onSelect)
 
     // When scrolling settles, report the row closest to the viewport center.
     LaunchedEffect(state, count) {
@@ -345,7 +516,7 @@ fun WheelPicker(
                     val idx = info.visibleItemsInfo.minByOrNull {
                         abs((it.offset + it.size / 2f) - center)
                     }!!.index
-                    if (idx != selected) onSelect(idx)
+                    if (idx != current) report(idx)
                 }
             }
         }

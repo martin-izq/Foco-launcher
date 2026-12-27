@@ -18,3 +18,6 @@ fun formatDurationShort(ms: Long): String {
     val m = totalMin % 60
     return if (h > 0) "${h}h${if (m > 0) " ${m}m" else ""}" else "${m}m"
 }
+
+/** Time still ahead, rounded up: a 30-minute focus starts at "30m", and "1m" holds until the end. */
+fun formatTimeLeft(ms: Long): String = formatDuration((ms.coerceAtLeast(0) + 59_999) / 60_000 * 60_000)
