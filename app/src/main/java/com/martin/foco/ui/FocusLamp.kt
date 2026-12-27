@@ -1,5 +1,6 @@
 package com.martin.foco.ui
 
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -33,6 +34,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.martin.foco.R
 import com.martin.foco.ui.theme.FocusWarm
+import com.martin.foco.ui.theme.focusLight
 
 /** How long the lamp has to be held to light up: long enough that a stray touch never starts a focus. */
 const val LAMP_HOLD_MS = 800
@@ -66,7 +68,14 @@ fun FocusLamp(
     val haptics = LocalHapticFeedback.current
     val description = stringResource(if (active) R.string.home_focus_active else R.string.home_focus_off)
     val startLabel = stringResource(R.string.focus_start_button)
-    val hot = Color(0xFFFFD891)
+    val light = focusLight
+    // Fully lit it goes brighter, not just more opaque: the amber has its own tone, any other color a lighter one.
+    // On the light theme going brighter would wash it out, so there it stays as is.
+    val hot = when {
+        MaterialTheme.colorScheme.background.luminance() > 0.5f -> light
+        light == FocusWarm -> Color(0xFFFFD891)
+        else -> lerp(light, Color.White, 0.45f)
+    }
 
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(
@@ -116,7 +125,7 @@ fun FocusLamp(
                     val halo = core * (2.2f + 2f * on)
                     drawCircle(
                         Brush.radialGradient(
-                            listOf(FocusWarm.copy(alpha = 0.22f + 0.5f * warmth), Color.Transparent),
+                            listOf(light.copy(alpha = 0.22f + 0.5f * warmth), Color.Transparent),
                             center = center,
                             radius = halo,
                         ),
@@ -127,8 +136,8 @@ fun FocusLamp(
                         val bloom = core + (LAMP_BLOOM_DP.dp.toPx() - core) * p
                         drawCircle(
                             Brush.radialGradient(
-                                0f to FocusWarm.copy(alpha = 0.6f),
-                                0.8f to FocusWarm.copy(alpha = 0.32f),
+                                0f to light.copy(alpha = 0.6f),
+                                0.8f to light.copy(alpha = 0.32f),
                                 1f to Color.Transparent,
                                 center = center,
                                 radius = bloom,
@@ -136,7 +145,7 @@ fun FocusLamp(
                             radius = bloom,
                         )
                     }
-                    drawCircle(lerp(FocusWarm, hot, on), radius = core, alpha = 0.4f + 0.6f * warmth)
+                    drawCircle(lerp(light, hot, on), radius = core, alpha = 0.4f + 0.6f * warmth)
                 },
         )
         // The slot stays when there's no label, so the clock doesn't jump when a focus starts.

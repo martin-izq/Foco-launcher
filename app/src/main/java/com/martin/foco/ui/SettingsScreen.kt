@@ -1,5 +1,7 @@
 package com.martin.foco.ui
 
+import com.martin.foco.ui.theme.legibleOn
+import com.martin.foco.util.folded
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -71,7 +73,7 @@ import com.martin.foco.data.LauncherSettings
 import com.martin.foco.data.focusActiveAt
 import com.martin.foco.service.NotificationAccessibilityService
 import com.martin.foco.ui.theme.AccentColors
-import com.martin.foco.ui.theme.FocusWarm
+import com.martin.foco.ui.theme.focusLight
 import com.martin.foco.ui.theme.accentColorOf
 import com.martin.foco.ui.theme.accentValueOf
 import com.martin.foco.util.canControlDnd
@@ -177,6 +179,8 @@ fun SettingsScreen(
             SettingsPage.APPEARANCE -> AppearancePage(s, vm, lockPro, back)
             SettingsPage.FOCUS -> FocusPage(
                 s, vm, gate, a11yActive, dndGranted,
+                // Installed ones only, the same count Your focus shows.
+                distractingCount = state.allApps.count { it.packageName in s.distracting },
                 onBack = back,
             )
             SettingsPage.PERMISSIONS -> PermissionsPage(
@@ -203,8 +207,8 @@ fun SettingsScreen(
         var quickQuery by remember { mutableStateOf("") }
         val quickApps = remember(state.allApps, quickQuery) {
             state.allApps
-                .filter { quickQuery.isBlank() || it.originalLabel.contains(quickQuery.trim(), ignoreCase = true) }
-                .sortedBy { it.originalLabel.lowercase() }
+                .filter { quickQuery.isBlank() || it.originalLabel.folded().contains(quickQuery.trim().folded()) }
+                .sortedBy { it.originalLabel.folded() }
         }
         MinimalMenuList(onDismiss = { showAppPicker.value = false }) {
             item {
@@ -365,7 +369,7 @@ private fun HubRow(
         }
         Spacer(Modifier.width(12.dp))
         if (status != null) {
-            Text(status, style = MaterialTheme.typography.labelLarge, color = FocusWarm)
+            Text(status, style = MaterialTheme.typography.labelLarge, color = focusLight)
             Spacer(Modifier.width(10.dp))
         }
         Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.secondary)
@@ -602,7 +606,7 @@ private fun AppearancePage(
                 ) {
                     AccentColors.forEachIndexed { i, c ->
                         AccentSwatch(
-                            brush = SolidColor(c ?: MaterialTheme.colorScheme.onSurface),
+                            brush = SolidColor(c?.legibleOn(MaterialTheme.colorScheme.surfaceVariant) ?: MaterialTheme.colorScheme.onSurface),
                             selected = s.accentColor == i,
                             onClick = { vm.setAccentColor(i) },
                         )
@@ -611,7 +615,7 @@ private fun AppearancePage(
                     // wheel until a custom color is picked, then shows that color.
                     AccentSwatch(
                         brush = accentColorOf(s.accentColor)?.takeIf { custom }
-                            ?.let { SolidColor(it) }
+                            ?.let { SolidColor(it.legibleOn(MaterialTheme.colorScheme.surfaceVariant)) }
                             ?: Brush.sweepGradient(HueStops),
                         selected = custom,
                         onClick = { showPicker = true },
@@ -661,6 +665,7 @@ private fun FocusPage(
     gate: ReleaseGate,
     a11yActive: Boolean,
     dndGranted: Boolean,
+    distractingCount: Int,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -710,7 +715,7 @@ private fun FocusPage(
                 s.enforceBlocks,
                 onChange = { on ->
                     if (on) vm.setEnforceBlocks(true)
-                    else gate.ask(ReleaseAction.Enforce(s.distracting.size)) { vm.setEnforceBlocks(false) }
+                    else gate.ask(ReleaseAction.Enforce(distractingCount)) { vm.setEnforceBlocks(false) }
                 },
             )
             if (s.enforceBlocks && !a11yActive) {

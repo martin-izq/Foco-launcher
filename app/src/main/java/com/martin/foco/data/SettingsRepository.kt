@@ -1,5 +1,7 @@
 package com.martin.foco.data
 
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -18,7 +20,10 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "launcher_settings")
+/** An unreadable file starts over empty. Without this the home crashes on every launch, with no way out. */
+internal val resetIfCorrupt = ReplaceFileCorruptionHandler { emptyPreferences() }
+
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore("launcher_settings", resetIfCorrupt)
 
 /**
  * The Full ("Pro") entitlement, deliberately in its own store. Android's auto-backup excludes
@@ -26,7 +31,7 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
  * be restored onto another device — while excluding that file would throw away the user's settings
  * backup too. Kept apart, `res/xml/data_extraction_rules.xml` can drop just this one.
  */
-private val Context.entitlementStore: DataStore<Preferences> by preferencesDataStore(name = "entitlement")
+private val Context.entitlementStore: DataStore<Preferences> by preferencesDataStore("entitlement", resetIfCorrupt)
 
 /** Full launcher configuration state. */
 @Serializable

@@ -33,7 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import kotlin.random.Random
 import kotlinx.coroutines.delay
-import com.martin.foco.ui.theme.FocusWarm
+import com.martin.foco.ui.theme.focusLight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -85,6 +85,7 @@ fun OnboardingScreen(state: LauncherUiState, vm: LauncherViewModel, onFinish: ()
     // The welcome in one gesture: the noise dims and the focus light comes on. It leaves with step 1.
     var quiet by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { delay(900); quiet = true }
+    val light = focusLight
     val glow by animateFloatAsState(if (step == 0 && quiet) 0.24f else 0f, tween(1800), label = "glow")
 
     Column(
@@ -94,7 +95,7 @@ fun OnboardingScreen(state: LauncherUiState, vm: LauncherViewModel, onFinish: ()
             .drawBehind {
                 drawRect(
                     Brush.radialGradient(
-                        listOf(FocusWarm.copy(alpha = glow), Color.Transparent),
+                        listOf(light.copy(alpha = glow), Color.Transparent),
                         center = Offset(size.width / 2f, 0f),
                         radius = size.height * 0.6f,
                     )
@@ -123,7 +124,7 @@ fun OnboardingScreen(state: LauncherUiState, vm: LauncherViewModel, onFinish: ()
                     picked = distractions,
                     max = null,
                     tag = { pauseTag },
-                    tagColor = FocusWarm,
+                    tagColor = focusLight,
                     onPicked = { distractions = it },
                 )
                 else -> PermissionsStep(vm)

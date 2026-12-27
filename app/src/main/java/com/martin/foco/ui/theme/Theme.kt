@@ -1,10 +1,14 @@
 package com.martin.foco.ui.theme
 
+import androidx.core.graphics.ColorUtils
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
@@ -79,11 +83,17 @@ private val MinimalTypography = Typography(
     labelMedium = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.Medium, fontSize = 12.sp),
 )
 
-/**
- * Warm "focus light" — the brand's amber. It means focus and nothing else: an active session, the
- * pauses and the glow. Never use it for selection, upsell or decoration, regardless of accent.
- */
+/** The brand's amber: the focus light when no accent color is chosen. Draw with [focusLight]. */
 val FocusWarm = Color(0xFFD8A24A)
+
+private val LocalFocusLight = staticCompositionLocalOf { FocusWarm }
+
+/**
+ * The "focus light": the chosen accent (a Full setting), or the amber. It means focus and nothing
+ * else: an active session, the pauses and the glow. Never use it for selection, upsell or decoration.
+ */
+val focusLight: Color
+    @Composable @ReadOnlyComposable get() = LocalFocusLight.current
 
 /** Preset accent colors; index 0 = default (monochrome). Tints primary (badges, highlights…). */
 val AccentColors: List<Color?> = listOf(
@@ -107,6 +117,25 @@ fun accentColorOf(accent: Int): Color? =
 /** Packs a custom accent color into the single Int the accent setting stores. */
 fun accentValueOf(color: Color): Int = color.copy(alpha = 1f).toArgb()
 
+/**
+ * This color, made lighter (or darker, on a light [background]) only as far as it takes to read on
+ * it: 4.5:1, the usual minimum for small text. Hue and saturation stay, so a navy turns into a blue
+ * and not a grey. Colors that already read come back untouched.
+ */
+fun Color.legibleOn(background: Color): Color {
+    val bg = background.luminance()
+    fun reads(c: Color) = c.luminance().let { (maxOf(it, bg) + 0.05f) / (minOf(it, bg) + 0.05f) >= 4.5f }
+    if (reads(this)) return this
+    val hsl = FloatArray(3).also { ColorUtils.colorToHSL(toArgb(), it) }
+    val step = if (bg < 0.5f) 0.02f else -0.02f
+    var color: Color
+    do {
+        hsl[2] = (hsl[2] + step).coerceIn(0f, 1f)
+        color = Color(ColorUtils.HSLToColor(hsl))
+    } while (!reads(color) && hsl[2] > 0f && hsl[2] < 1f)
+    return color
+}
+
 @Composable
 fun MinimalLauncherTheme(
     amoledDark: Boolean = true,
@@ -114,18 +143,21 @@ fun MinimalLauncherTheme(
     content: @Composable () -> Unit,
 ) {
     val base = if (amoledDark) DarkColors else LightColors
-    val accentColor = accentColorOf(accent)
+    // Any color can be picked, so it's adjusted here, once, against the cards (the closer background).
+    val accentColor = accentColorOf(accent)?.legibleOn(base.surfaceVariant)
     // Text/icons sitting *on* the accent (badge counts, switch thumb) can't be a fixed white once
     // the accent is any color in the gamut: pick by luminance so a yellow badge reads black.
     val scheme = if (accentColor != null) {
         base.copy(
             primary = accentColor,
-            onPrimary = if (accentColor.luminance() > 0.45f) Color.Black else Color.White,
+            onPrimary = if (accentColor.luminance() > 0.3f) Color.Black else Color.White,
         )
     } else base
-    MaterialTheme(
-        colorScheme = scheme,
-        typography = MinimalTypography,
-        content = content,
-    )
+    CompositionLocalProvider(LocalFocusLight provides (accentColor ?: FocusWarm.legibleOn(base.surfaceVariant))) {
+        MaterialTheme(
+            colorScheme = scheme,
+            typography = MinimalTypography,
+            content = content,
+        )
+    }
 }

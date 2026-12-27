@@ -1,5 +1,13 @@
 package com.martin.foco.ui
 
+import com.martin.foco.ui.theme.focusLight
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,14 +44,12 @@ import com.martin.foco.data.focusNow
 import com.martin.foco.data.minuteOfDayLabel
 import com.martin.foco.data.LauncherSettings.Companion.DIR_LEFT
 import com.martin.foco.service.NotificationService
-import com.martin.foco.util.canControlDnd
 import com.martin.foco.util.setDnd
 import com.martin.foco.data.LauncherSettings.Companion.DIR_RIGHT
 import com.martin.foco.data.LauncherSettings.Companion.DIR_UP
 import com.martin.foco.ui.widgets.LocalWidgetController
 import com.martin.foco.ui.widgets.WidgetPicker
 import com.martin.foco.ui.widgets.WidgetScreen
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private enum class Overlay { None, ScreenTime, Settings, YourFocus }
@@ -149,13 +155,7 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
 
     // Tick every minute so focus sessions activate/deactivate on schedule. During an active
     // session, distracting apps are "blocked": greyed out and non-launchable across the UI.
-    var nowTick by remember { mutableStateOf(java.time.LocalDateTime.now()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            nowTick = java.time.LocalDateTime.now()
-            delay(60_000)
-        }
-    }
+    val nowTick = rememberNow(state.settings.manualFocusUntil)
     val nowMs = System.currentTimeMillis()
     val sessionNow = state.settings.focusSessions.firstOrNull {
         it.isActiveAt(nowTick.dayOfWeek.value, nowTick.hour * 60 + nowTick.minute)
@@ -167,17 +167,12 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
     // A scheduled session is in its window right now but was skipped → can be resumed.
     val sessionSkipped = sessionNow != null && nowMs < state.settings.focusSkipUntil
     val blockedPackages = if (focusActiveNow) state.settings.distracting else emptySet()
-    val focusUntil: String? = when {
-        manualActive && state.settings.manualFocusUntil != Long.MAX_VALUE ->
-            java.time.Instant.ofEpochMilli(state.settings.manualFocusUntil)
-                .atZone(java.time.ZoneId.systemDefault()).toLocalTime()
-                .let { "%02d:%02d".format(it.hour, it.minute) }
-        manualActive -> null // indefinite
-        scheduledActive && sessionNow != null -> minuteOfDayLabel(sessionNow.end)
-        else -> null
-    }
+    // Same source as the pause screens, so the lamp and the ring never name different end times.
+    val focusUntil: String? = state.settings.focusNow(nowTick)?.endMs?.let { clockLabel(it) }
+    // Whether something with a set end is running, even under an open-ended manual focus.
+    val fixedEnd: String? = focusUntil ?: sessionNow?.takeIf { scheduledActive }?.let { minuteOfDayLabel(it.end) }
     // Strict mode: while an active focus has a fixed end (not indefinite), it can't be exited.
-    val focusLocked = state.settings.strictFocus && focusActiveNow && focusUntil != null
+    val focusLocked = state.settings.strictFocus && focusActiveNow && fixedEnd != null
     var showFocusControl by remember { mutableStateOf(false) }
     var askUsageAccess by remember { mutableStateOf(false) }
     // Back from Android's settings with the access granted: go on to what they had tapped for.
@@ -188,11 +183,10 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
         }
     }
 
-    // Do Not Disturb during focus (best-effort while Foco is alive; needs DND access granted).
-    if (state.settings.dndInFocus) {
-        LaunchedEffect(focusActiveNow) {
-            if (canControlDnd(view.context)) setDnd(view.context, focusActiveNow)
-        }
+    // Do Not Disturb during focus (needs DND access granted). The accessibility service does the
+    // same while Foco is in the background. Not before the settings load: their defaults say "no focus".
+    if (settingsLoaded && state.settings.dndInFocus) {
+        LaunchedEffect(focusActiveNow) { setDnd(view.context, focusActiveNow) }
     }
 
     // Unread notification badges (needs notification access granted).
@@ -210,6 +204,11 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
         overLimitApp = null
         focusBlockApp = null
         showFocusControl = false
+        yourFocusBack = Overlay.None
+        showWidgetPicker = false
+        widgetQuery = ""
+        showPickFavorites = false
+        releaseGate.consume()?.onCancel?.invoke()   // leaving mid-pause keeps the lock
         scope.launch { horizontalPagerRef.value.scrollToPage(homeIndexState.value) }
         scope.launch { verticalPagerRef.value.scrollToPage(0) }
     }
@@ -234,14 +233,15 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
     val onAppClick: (AppInfo) -> Unit = { app ->
         // Same decision the system-wide guard uses (focus session → daily limit → friction).
         val usedMs = state.usage.perAppToday[app.packageName] ?: 0L
+        val now = java.time.LocalDateTime.now()
         when (
             decideBlock(
                 pkg = app.packageName,
                 settings = state.settings,
                 usedTodayMs = usedMs,
                 nowMs = System.currentTimeMillis(),
-                weekday = nowTick.dayOfWeek.value,
-                minuteOfDay = nowTick.hour * 60 + nowTick.minute,
+                weekday = now.dayOfWeek.value,
+                minuteOfDay = now.hour * 60 + now.minute,
             )
         ) {
             BlockDecision.FocusBlock -> focusBlockApp = app
@@ -294,10 +294,37 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
         }
     }
 
+    var holdingLamp by remember { mutableStateOf(false) }
+    val lampProgress by animateFloatAsState(
+        if (holdingLamp) 1f else 0f,
+        tween(if (holdingLamp) LAMP_HOLD_MS else 200, easing = LinearEasing),
+        label = "lampHold",
+    )
+    val lampLit by animateFloatAsState(if (focusActiveNow) 1f else 0f, tween(800), label = "lampLit")
+    val light = focusLight
+
     Box(
         Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            // The focus glow; it starts rising as the lamp is held. Drawn here and not by the home
+            // page, so it stays still while swiping and is there on every screen, with no edge.
+            .drawBehind {
+                val glow = maxOf(lampLit, lampProgress * 0.4f)
+                if (glow > 0f) {
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colorStops = arrayOf(
+                                0f to light.copy(alpha = 0.28f * glow),
+                                0.45f to light.copy(alpha = 0.12f * glow),
+                                1f to Color.Transparent,
+                            ),
+                            center = Offset(size.width / 2f, 0f),
+                            radius = size.height * 0.62f,
+                        )
+                    )
+                }
+            }
     ) {
         if (settingsLoaded && !state.settings.onboarded) {
             OnboardingScreen(state = state, vm = vm, onFinish = { vm.setOnboarded(true) })
@@ -377,6 +404,9 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
                                 },
                                 onHomeShown = vm::countHomeOpen,
                                 onPickFavorites = { showPickFavorites = true },
+                                lampLit = { lampLit },
+                                lampProgress = { lampProgress },
+                                onLampHolding = { holdingLamp = it },
                             )
                         }
                         if (upScreen != null) {
@@ -526,7 +556,7 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
                 onSeeFocus = openFocus,
                 allowIndefinite = !state.settings.strictFocus,
                 resumeLabel = if (sessionSkipped && sessionNow != null) stringResource(R.string.focus_resume) else null,
-                untilLabel = focusUntil,
+                untilLabel = fixedEnd,
                 onStart = { mins ->
                     vm.startManualFocus(mins ?: 0)
                     showFocusControl = false
@@ -548,8 +578,8 @@ fun LauncherRoot(vm: LauncherViewModel = viewModel()) {
                     showFocusControl = false
                     // Ending before the end time loosens the lock, so it waits like any other
                     // release. An open-ended manual focus has no time to end "early": it stops now.
-                    if (focusUntil != null) {
-                        releaseGate.ask(ReleaseAction.FocusEnd(focusNameText, focusUntil)) { stop() }
+                    if (fixedEnd != null) {
+                        releaseGate.ask(ReleaseAction.FocusEnd(focusNameText, fixedEnd)) { stop() }
                     } else stop()
                 },
                 onDismiss = { showFocusControl = false },

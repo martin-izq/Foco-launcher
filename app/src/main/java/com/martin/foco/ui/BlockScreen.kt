@@ -3,8 +3,8 @@ package com.martin.foco.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -46,7 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.martin.foco.ui.theme.FocusWarm
+import com.martin.foco.ui.theme.focusLight
 import kotlinx.coroutines.delay
 
 /**
@@ -83,6 +83,7 @@ fun BlockScreen(
         label = "breathAlpha",
     )
 
+    val light = focusLight
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -97,8 +98,8 @@ fun BlockScreen(
                 drawRect(
                     brush = Brush.radialGradient(
                         colorStops = arrayOf(
-                            0f to FocusWarm.copy(alpha = 0.30f * breath),
-                            0.45f to FocusWarm.copy(alpha = 0.12f * breath),
+                            0f to light.copy(alpha = 0.30f * breath),
+                            0.45f to light.copy(alpha = 0.12f * breath),
                             1f to Color.Transparent,
                         ),
                         center = Offset(size.width / 2f, 0f),
@@ -114,7 +115,7 @@ fun BlockScreen(
         Text(
             kicker.uppercase(),
             style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 3.sp),
-            color = FocusWarm,
+            color = focusLight,
         )
         Spacer(Modifier.height(14.dp))
         Text(
@@ -158,23 +159,26 @@ fun BlockBody(text: String, topPadding: Int = 10) {
  */
 @Composable
 fun BlockCountdown(remaining: Int, total: Int) {
-    // A linear 1 s tween per tick, so the arc drains smoothly instead of stepping.
-    val fraction by animateFloatAsState(
-        remaining.toFloat() / total.coerceAtLeast(1),
-        tween(1000, easing = LinearEasing),
-        label = "ring",
-    )
+    // While the number reads n, the arc drains from n/total to (n-1)/total: aiming at the next tick
+    // keeps the two together, and both run out at the same moment.
+    val fraction = remember { Animatable(remaining.toFloat() / total.coerceAtLeast(1)) }
+    LaunchedEffect(remaining) {
+        fraction.animateTo(
+            (remaining - 1).coerceAtLeast(0).toFloat() / total.coerceAtLeast(1),
+            tween(1000, easing = LinearEasing),
+        )
+    }
     Box(Modifier.height(168.dp), contentAlignment = Alignment.Center) {
         Crossfade(targetState = remaining > 0, label = "countdown") { counting ->
             if (counting) {
-                FocusRing(fraction) {
+                FocusRing(fraction.value) {
                     Text(
                         remaining.toString(),
                         style = MaterialTheme.typography.displayLarge.copy(
                             fontSize = 64.sp,
                             fontWeight = FontWeight.Light,
                         ),
-                        color = FocusWarm,
+                        color = focusLight,
                     )
                 }
             }

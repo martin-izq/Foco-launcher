@@ -71,7 +71,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import com.martin.foco.ui.theme.FocusWarm
+import com.martin.foco.ui.theme.focusLight
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -223,7 +223,7 @@ fun MenuItem(
     val tint = when {
         !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
         destructive -> MaterialTheme.colorScheme.error
-        accent -> FocusWarm
+        accent -> focusLight
         else -> MaterialTheme.colorScheme.onSurface
     }
     Row(
@@ -247,7 +247,7 @@ fun MenuItem(
             Text(
                 trailing,
                 style = MaterialTheme.typography.labelLarge,
-                color = if (accent) FocusWarm else MaterialTheme.colorScheme.secondary,
+                color = if (accent) focusLight else MaterialTheme.colorScheme.secondary,
             )
         }
     }

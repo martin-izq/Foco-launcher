@@ -1,5 +1,8 @@
 package com.martin.foco.service
 
+import com.martin.foco.data.gated
+import com.martin.foco.data.focusNow
+import com.martin.foco.util.setDnd
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.content.Intent
@@ -64,14 +67,19 @@ class NotificationAccessibilityService : AccessibilityService() {
         instance = this
         // Keep a live copy of settings and a periodically-refreshed usage snapshot so the guard
         // can decide without touching disk on the (main-thread) event callback.
-        scope.launch { settingsRepo.settings.collect { settings = it } }
+        // Gated like the UI, so a pause over another app never wears a Full-only accent.
+        scope.launch { settingsRepo.settings.collect { settings = it.gated(it.pro) } }
         scope.launch {
             while (isActive) {
                 usageToday = runCatching { usageRepo.perAppToday() }.getOrDefault(emptyMap())
                 imePackages = runCatching {
                     ime.enabledInputMethodList.mapTo(mutableSetOf()) { it.packageName }
                 }.getOrDefault(emptySet())
-                delay(60_000)
+                // A focus also starts and ends while Foco isn't on screen: DND has to follow it here.
+                settings?.takeIf { it.dndInFocus }?.let { s ->
+                    setDnd(this@NotificationAccessibilityService, s.focusNow(LocalDateTime.now()) != null)
+                }
+                delay(60_000 - System.currentTimeMillis() % 60_000)   // on the minute, when sessions turn
             }
         }
     }

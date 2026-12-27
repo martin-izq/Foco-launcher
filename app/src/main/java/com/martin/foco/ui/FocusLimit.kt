@@ -19,7 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.martin.foco.R
-import com.martin.foco.ui.theme.FocusWarm
+import com.martin.foco.ui.theme.focusLight
 import java.util.Locale
 
 /** Upper bound of the daily-limit slider, in minutes (1-minute steps from 0). */
@@ -98,7 +98,7 @@ fun LimitWarningDialog(
             Text(
                 "$remainingMinutes ${stringResource(R.string.focus_min_label)}",
                 style = MaterialTheme.typography.displayLarge.copy(fontSize = 36.sp, fontWeight = FontWeight.Light),
-                color = FocusWarm,
+                color = focusLight,
             )
             Text(
                 pluralStringResource(R.plurals.limit_warn_left, remainingMinutes),

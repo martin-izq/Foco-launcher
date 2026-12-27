@@ -1,5 +1,6 @@
 package com.martin.foco.ui
 
+import androidx.compose.runtime.remember
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.background
@@ -72,13 +73,16 @@ fun ScreenTimeScreen(
     ) {
         ScreenHeader(stringResource(R.string.screentime_title), onBack)
 
-        val ranking = usage.perAppToday.entries
+        val pm = LocalContext.current.packageManager
+        val ranking = remember(usage, state.allApps, state.settings.renames) { usage.perAppToday.entries
             .sortedByDescending { it.value }
             .map { (pkg, ms) ->
                 val label = state.allApps.firstOrNull { it.packageName == pkg }
-                    ?.displayLabel(state.settings.renames) ?: pkg
+                    ?.displayLabel(state.settings.renames)
+                    // Used but not in the app list (another launcher, Android Auto): its name, not its package.
+                    ?: runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
                 label to ms
-            }
+            } }
 
         LazyColumn(Modifier.fillMaxSize()) {
             item {

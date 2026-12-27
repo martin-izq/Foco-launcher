@@ -1,5 +1,6 @@
 package com.martin.foco.ui.widgets
 
+import com.martin.foco.util.folded
 import android.appwidget.AppWidgetProviderInfo
 import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
@@ -117,13 +118,13 @@ fun WidgetPicker(
         )
 
         val filtered = remember(loaded, query) {
-            val q = query.trim()
+            val q = query.trim().folded()
             if (q.isEmpty()) {
                 loaded
             } else {
                 loaded.filter {
-                    it.widgetLabel.contains(q, ignoreCase = true) ||
-                        it.appLabel.contains(q, ignoreCase = true)
+                    it.widgetLabel.folded().contains(q) ||
+                        it.appLabel.folded().contains(q)
                 }
             }
         }

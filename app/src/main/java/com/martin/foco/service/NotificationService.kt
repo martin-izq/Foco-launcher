@@ -1,5 +1,6 @@
 package com.martin.foco.service
 
+import android.app.Notification
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,7 +27,8 @@ class NotificationService : NotificationListenerService() {
     private fun refresh() {
         _counts.value = runCatching {
             activeNotifications
-                .filter { it.isClearable }
+                // A group's summary is the parent of its notifications, not one more of them.
+                .filter { it.isClearable && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
                 .groupingBy { it.packageName }
                 .eachCount()
         }.getOrDefault(emptyMap())

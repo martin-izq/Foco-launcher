@@ -1,5 +1,6 @@
 package com.martin.foco
 
+import com.martin.foco.util.folded
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -80,7 +81,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             // to favorites.
             val visible = apps
                 .filter { it.packageName !in settings.hidden }
-                .sortedBy { it.originalLabel.lowercase() }
+                .sortedBy { it.originalLabel.folded() }
             val favs = settings.favorites.mapNotNull { pkg ->
                 apps.firstOrNull { it.packageName == pkg }
             }

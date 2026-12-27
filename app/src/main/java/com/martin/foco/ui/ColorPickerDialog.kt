@@ -1,5 +1,6 @@
 package com.martin.foco.ui
 
+import com.martin.foco.ui.theme.legibleOn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -136,9 +137,8 @@ fun ColorPickerDialog(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // The swatch sits on the dialog surface, so a color too dark or too pale to read as the
-            // accent shows that here, before it's applied.
-            Box(Modifier.size(44.dp).clip(CircleShape).background(color))
+            // The color as the app will really use it: too dark or too pale gets adjusted to read.
+            Box(Modifier.size(44.dp).clip(CircleShape).background(color.legibleOn(MaterialTheme.colorScheme.surfaceVariant)))
             MinimalTextField(
                 value = hex,
                 onValueChange = { raw ->

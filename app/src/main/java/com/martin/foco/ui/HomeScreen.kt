@@ -5,9 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -28,7 +26,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -42,11 +39,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.Alignment
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -62,13 +55,11 @@ import com.martin.foco.data.AppInfo
 import com.martin.foco.data.LauncherSettings.Companion.DIR_LEFT
 import com.martin.foco.data.LauncherSettings.Companion.DIR_RIGHT
 import com.martin.foco.data.LauncherSettings.Companion.DIR_UP
-import com.martin.foco.ui.theme.FocusWarm
+import com.martin.foco.ui.theme.focusLight
 import com.martin.foco.service.NotificationAccessibilityService
 import com.martin.foco.util.formatDuration
 import com.martin.foco.util.openNotificationShade
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
@@ -96,6 +87,10 @@ fun HomeScreen(
     onFocusHold: () -> Unit = {},
     onHomeShown: () -> Unit = {},
     onPickFavorites: () -> Unit = {},
+    // The lamp's light, animated by LauncherRoot because its glow sits behind every page.
+    lampLit: () -> Float = { 0f },
+    lampProgress: () -> Float = { 0f },
+    onLampHolding: (Boolean) -> Unit = {},
 ) {
     val s = state.settings
     // The gesture hints (help line + edge marks) show the first few times only. Counted on leaving
@@ -104,13 +99,7 @@ fun HomeScreen(
     LifecycleResumeEffect(isHomeVisible, gestureHint) {
         onPauseOrDispose { if (isHomeVisible && gestureHint) onHomeShown() }
     }
-    var now by remember { mutableStateOf(LocalDateTime.now()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            now = LocalDateTime.now()
-            delay(10_000)
-        }
-    }
+    val now = rememberNow()
 
     val context = LocalContext.current
     val quickLaunch = rememberUpdatedState(onQuickLaunch)
@@ -150,35 +139,11 @@ fun HomeScreen(
     }
 
     val lampShown = showFocusLamp || focusActive
-    var holdingLamp by remember { mutableStateOf(false) }
-    val lampProgress by animateFloatAsState(
-        if (holdingLamp) 1f else 0f,
-        tween(if (holdingLamp) LAMP_HOLD_MS else 200, easing = LinearEasing),
-        label = "lampHold",
-    )
-    val lit by animateFloatAsState(if (focusActive) 1f else 0f, tween(800), label = "lampLit")
 
     Box(Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            // Warm "light on" glow from the lamp while in focus; it starts rising as the lamp is held.
-            .drawBehind {
-                val glow = maxOf(lit, lampProgress * 0.4f)
-                if (glow > 0f) {
-                    drawRect(
-                        brush = Brush.radialGradient(
-                            colorStops = arrayOf(
-                                0f to FocusWarm.copy(alpha = 0.28f * glow),
-                                0.45f to FocusWarm.copy(alpha = 0.12f * glow),
-                                1f to Color.Transparent,
-                            ),
-                            center = Offset(size.width / 2f, 0f),
-                            radius = size.height * 0.62f,
-                        )
-                    )
-                }
-            }
             .graphicsLayer {
                 if (quickLaunchDir == DIR_UP) translationY = quickOffset
                 else translationX = quickOffset
@@ -292,10 +257,10 @@ fun HomeScreen(
                     gestureHint -> stringResource(R.string.home_focus_hint)
                     else -> null
                 },
-                labelColor = if (focusActive) FocusWarm else MaterialTheme.colorScheme.secondary,
-                lit = { lit },
-                progress = { lampProgress },
-                onHolding = { holdingLamp = it },
+                labelColor = if (focusActive) focusLight else MaterialTheme.colorScheme.secondary,
+                lit = lampLit,
+                progress = lampProgress,
+                onHolding = onLampHolding,
                 onHold = onFocusHold,
                 onTap = onFocusTap,
             )

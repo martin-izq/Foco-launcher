@@ -62,12 +62,13 @@ class BlockActivity : ComponentActivity() {
                             // Read straight from the store (not an extra) so the guard's intent stays as is.
                             val settings by remember { SettingsRepository(this@BlockActivity).settings }
                                 .collectAsState(initial = null)
-                            FocusBlockDialog(
+                            // Nothing until it's read, or the screen flashes without its end time.
+                            settings?.let { FocusBlockDialog(
                                 appLabel = label,
-                                focus = settings?.focusNow(LocalDateTime.now()),
+                                focus = it.focusNow(LocalDateTime.now()),
                                 onSeeFocus = { seeFocus() },
                                 onDismiss = { goHome() },
-                            )
+                            ) }
                         }
                         TYPE_WARNING -> LimitWarningDialog(
                             appLabel = label,

@@ -1,5 +1,6 @@
 package com.martin.foco.ui
 
+import com.martin.foco.util.formatTimeLeft
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -21,9 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,10 +48,8 @@ import androidx.compose.ui.unit.sp
 import com.martin.foco.R
 import com.martin.foco.data.FocusNow
 import com.martin.foco.data.FocusSession
-import com.martin.foco.util.formatDuration
-import kotlinx.coroutines.delay
 import com.martin.foco.data.minuteOfDayLabel
-import com.martin.foco.ui.theme.FocusWarm
+import com.martin.foco.ui.theme.focusLight
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 import java.util.Locale
@@ -92,17 +89,12 @@ fun ColumnScope.PauseExit(onSeeFocus: () -> Unit) {
 
 /**
  * When the running focus ends: "Focus until HH:MM", a ring with what's left, the session's name and
- * "until HH:MM today". Re-reads the clock every 30 s so the ring and the remaining time move.
+ * "until HH:MM today". Moves with the clock.
  */
 @Composable
 fun ColumnScope.FocusPauseDetails(focus: FocusNow) {
-    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(30_000)
-            nowMs = System.currentTimeMillis()
-        }
-    }
+    val now = rememberNow()
+    val nowMs = remember(now, focus) { System.currentTimeMillis() }
     val until = focus.endMs?.let { clockLabel(it) }
     BlockBody(
         if (until != null) stringResource(R.string.focus_until_title, until)
@@ -113,9 +105,9 @@ fun ColumnScope.FocusPauseDetails(focus: FocusNow) {
     if (fraction != null && focus.endMs != null) {
         FocusRing(fraction) {
             Text(
-                formatDuration(focus.endMs - nowMs),
+                formatTimeLeft(focus.endMs - nowMs),
                 style = MaterialTheme.typography.displayLarge.copy(fontSize = 30.sp, fontWeight = FontWeight.Light),
-                color = FocusWarm,
+                color = focusLight,
             )
             Text(
                 stringResource(R.string.focus_ring_left),
@@ -130,7 +122,8 @@ fun ColumnScope.FocusPauseDetails(focus: FocusNow) {
         style = MaterialTheme.typography.titleMedium,
         color = MaterialTheme.colorScheme.onBackground,
     )
-    if (until != null) {
+    // Not past midnight: a late focus ends tomorrow, and the line on top already says when.
+    if (until != null && focus.endsOn(now.toLocalDate())) {
         Text(
             stringResource(R.string.focus_until_today, until),
             style = MaterialTheme.typography.labelLarge,
@@ -151,6 +144,7 @@ fun focusName(focus: FocusNow): String = when {
 /** Thin track with the warm arc of what's left (of a focus, or of a pause), [fraction] from 12 o'clock. */
 @Composable
 fun FocusRing(fraction: Float, content: @Composable ColumnScope.() -> Unit) {
+    val light = focusLight
     val track = MaterialTheme.colorScheme.outline
     Box(
         Modifier
@@ -161,7 +155,7 @@ fun FocusRing(fraction: Float, content: @Composable ColumnScope.() -> Unit) {
                 val arcSize = Size(size.width - stroke, size.height - stroke)
                 drawArc(track, 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(2.dp.toPx()))
                 drawArc(
-                    FocusWarm, -90f, 360f * fraction, false, Offset(inset, inset), arcSize,
+                    light, -90f, 360f * fraction, false, Offset(inset, inset), arcSize,
                     style = Stroke(stroke, cap = StrokeCap.Round),
                 )
             },
@@ -239,7 +233,10 @@ private fun FocusStartScreen(
     val open = mins == 0
     val focusManager = LocalFocusManager.current
     val typing = WindowInsets.isImeVisible
-    val until = clockLabel(System.currentTimeMillis() + mins * 60_000L)
+    // Read with the clock, so the end time doesn't go stale while the page is open.
+    val now = rememberNow()
+    val light = focusLight
+    val until = remember(now, mins) { clockLabel(System.currentTimeMillis() + mins * 60_000L) }
     Column(
         Modifier
             .fillMaxSize()
@@ -249,7 +246,7 @@ private fun FocusStartScreen(
                 drawRect(
                     Brush.radialGradient(
                         colorStops = arrayOf(
-                            0f to FocusWarm.copy(alpha = 0.16f),
+                            0f to light.copy(alpha = 0.16f),
                             1f to Color.Transparent,
                         ),
                         center = Offset(size.width / 2f, 0f),
@@ -277,7 +274,7 @@ private fun FocusStartScreen(
         Text(
             if (open) stringResource(R.string.focus_dur_until_off) else stringResource(R.string.focus_start_until, until),
             style = MaterialTheme.typography.titleMedium,
-            color = FocusWarm,
+            color = focusLight,
             modifier = Modifier.padding(top = 8.dp),
         )
         Spacer(Modifier.weight(1f))
